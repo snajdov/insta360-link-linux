@@ -4,13 +4,17 @@
 
 # Link Controller for Linux
 
+[![Latest version](https://img.shields.io/github/v/release/snajdov/insta360-link-linux?label=version&color=ffd132)](https://github.com/snajdov/insta360-link-linux/releases/latest)
+[![Linux build status](https://github.com/snajdov/insta360-link-linux/actions/workflows/linux.yml/badge.svg?branch=main)](https://github.com/snajdov/insta360-link-linux/actions/workflows/linux.yml)
+[![License GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-5796de)](LICENSE)
+
 **Frame your shot, follow a group, or show your desk with the Insta360 Link 2 Pro.**
 
 A free, open-source desktop app for Linux. Adjust the camera before a call or while another app uses it, where the driver allows.
 
-<a href="#install"><img src="docs/assets/install.svg" height="42" alt="Get started"></a> &nbsp; <a href="#app-tour"><img src="docs/assets/controls.svg" height="42" alt="App tour"></a>
+<a href="https://github.com/snajdov/insta360-link-linux/releases/latest"><img src="docs/assets/install.svg" height="48" alt="Download latest release"></a> &nbsp; <a href="#app-tour"><img src="docs/assets/controls.svg" height="48" alt="App tour"></a>
 
-[Compatibility](#compatibility) · [Privacy](#privacy-and-camera-access) · [Troubleshooting](#troubleshooting) · [Development](#development) · [GPL-3.0-or-later](LICENSE)
+[Installation](#install) · [Compatibility](#compatibility) · [Privacy](#privacy-and-camera-access) · [Troubleshooting](#troubleshooting) · [Development](#development) · [License](#license-and-disclaimer)
 
 </div>
 
@@ -25,7 +29,7 @@ A free, open-source desktop app for Linux. Adjust the camera before a call or wh
 
 You need **one Insta360 Link 2 Pro**, an **x86-64 Linux desktop** with glibc, and an internet connection for the initial download.
 
-1. Choose **Code → Download ZIP** on GitHub and extract it.
+1. Open the [latest release](https://github.com/snajdov/insta360-link-linux/releases/latest). Under **Assets**, download the versioned `link-controller-linux-vX.Y.Z.zip` file and extract it.
 2. Open a terminal in the folder containing `install.sh` and run this command as your regular desktop user.
 
    ```bash
@@ -49,7 +53,7 @@ The app is copied to `${XDG_DATA_HOME:-$HOME/.local/share}/link-controller-linux
 <details>
 <summary><strong>Update or uninstall</strong></summary>
 
-Close the app, download a fresh copy, and rerun `bash install.sh` to update. To remove the installed app and its launchers, run the following command as the same desktop user.
+Close the app, download and extract the [latest release](https://github.com/snajdov/insta360-link-linux/releases/latest), and rerun `bash install.sh` to update. To remove the installed app and its launchers, run the following command as the same desktop user.
 
 ```bash
 ~/.local/bin/link-controller --uninstall
