@@ -10,6 +10,7 @@ from link_controller.controller import Controller
 from link_controller.transport import Camera, Video, settings
 
 REPORT = b"""
+@product 19462
 vendor log
 @pt 520000 0
 @bounds -522000 522000 -324000 360000
@@ -55,6 +56,74 @@ class Tests(unittest.TestCase):
         self.assertEqual(app.applicationName(),DESKTOP.stem)
         self.assertIn(f'StartupWMClass={app.applicationName()}',desktop_entry().splitlines())
         self.assertIn('StartupNotify=false',desktop_entry().splitlines())
+
+    def test_model_switching(self):
+        w=self.win
+        for pid,name,gimbal,cards in (
+            (0x4c01,'Link',True,[]),
+            (0x4c03,'Link 2C',False,['Near','Far','Live broadcast']),
+            (0x4c04,'Link 2',True,['Near','Far','Live broadcast']),
+            (0x4c05,'Link 2C Pro',False,['Standard','Wide','Focus','Original']),
+            (0x4c06,'Link 2 Pro',True,['Standard','Wide','Focus','Original']),
+        ):
+            with self.subTest(name=name):
+                state=settings(REPORT)
+                state['product']=[pid]
+                if not gimbal:
+                    for key in ('pt','bounds','privacy'):
+                        del state[key]
+                if pid not in (0x4c04,0x4c06):
+                    del state['group']
+                if not cards:
+                    del state['audio']
+                w.sync(state)
+                title='Insta360 '+name+('  ·  Experimental' if pid!=0x4c06 else '')
+                self.assertEqual(w.model_label.text(),title)
+                self.assertEqual(w.gimbal_panel.isHidden(),not gimbal)
+                self.assertEqual(w.preset_panel.isHidden(),not gimbal)
+                self.assertEqual(w.pad.isEnabled(),gimbal)
+                self.assertEqual(w.privacy.isHidden(),not gimbal)
+                self.assertEqual(w.rows['group'].isHidden(),'group' not in state)
+                self.assertTrue(w.controls['zoom'].isEnabled())
+                self.assertEqual([b.accessibleName() for b in w.pickups.buttons()
+                                  if not b.isHidden()],cards)
+                for i in range(len(cards)):
+                    w.pickups.button(i).click()
+                    self.send.assert_called_with('audio',i)
+                self.assertEqual(w.modebuttons[1].text().strip(),
+                                 'AI Tracking' if gimbal else 'Auto Framing')
+                w.modebuttons[1].click()
+                self.send.assert_called_with('mode',1 if gimbal else 7)
+                w.modebuttons[6].click()
+                self.send.assert_called_with('mode',6)
+                w.modebuttons[0].click()
+                self.assertEqual(w.restoring_view,gimbal)
+
+    def test_presets_stay_with_model(self):
+        w=self.win
+        w.preset(0)
+        self.assertTrue(w.prefs.contains('position0'))
+        w.camera.before_desk=(900,1800,150)
+        w.sync(dict(settings(REPORT),product=[0x4c04]))
+        self.assertFalse(w.prefs.contains(w.preset_key(0)))
+        self.assertIsNone(w.camera.before_desk)
+        w.preset(0)
+        self.assertTrue(w.prefs.contains('4c04/position0'))
+        w.sync(settings(REPORT))
+        self.assertEqual(w.preset_key(0),'position0')
+
+    def test_firmware_missing_controls_and_gesture_master(self):
+        w=self.win
+        state=settings(REPORT)
+        state.update(product=[0x4c04],g1=[1],f2=[1],ev=[0,-30,30,3,0])
+        del state['group']
+        state['mode']=[1]
+        w.sync(state)
+        self.assertTrue(w.rows['group'].isHidden())
+        self.assertTrue(w.controls['g1'].isEnabled())
+        self.assertFalse(w.controls['ev'].isEnabled())
+        self.assertTrue(w.rows['f12'].isHidden())
+        self.assertTrue(w.controls['temperature'].isHidden())
 
     def test_startup(self):
         self.send.assert_called_once_with('scan')

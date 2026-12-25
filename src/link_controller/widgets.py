@@ -167,18 +167,30 @@ PICKUP_MODES = (
     ('Original','Music & ambience','Captures sound from all around without noise reduction.'),
 )
 
+# AudioCaptureMode uses different values and labels on Link 2 / 2C.
+CAPTURE_MODES = (
+    ('Near','Nearby voice','Capture speech close to the camera.'),
+    ('Far','Distant voices','Capture speech from farther away.'),
+    ('Live broadcast','Streaming','Use the camera’s live broadcast audio mode.'),
+)
+
 class PickupCard(QPushButton):
     def __init__(self,index):
         super().__init__()
         self.index=index
-        name,caption,description=PICKUP_MODES[index]
-        self.setAccessibleName(name)
-        self.setAccessibleDescription(description)
-        self.setToolTip(description)
+        self.configure(PICKUP_MODES)
         self.setCheckable(True)
         self.setFixedHeight(152)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setObjectName('pickup')
+
+    def configure(self,modes):
+        self.modes=modes
+        name,caption,description=modes[self.index]
+        self.setAccessibleName(name)
+        self.setAccessibleDescription(description)
+        self.setToolTip(description)
+        self.update()
 
     def paintEvent(self,event):
         super().paintEvent(event)
@@ -192,8 +204,9 @@ class PickupCard(QPushButton):
         for r in (14,27,40):
             p.drawEllipse(QRectF(-r,-r,r*2,r*2))
         # Top-down diagrams. The lens points toward the top edge.
-        angle=(360,170,65,360)[self.index]
-        radius=32 if self.index==2 else 40
+        diagram=self.index if self.modes is PICKUP_MODES else (2,1,3)[self.index]
+        angle=(360,170,65,360)[diagram]
+        radius=32 if diagram==2 else 40
         grad=QRadialGradient(0,0,radius)
         for distance,alpha in [(0,130),(.65,58),(1,26)]:
             tint=QColor(ink)
@@ -206,14 +219,14 @@ class PickupCard(QPushButton):
             p.drawEllipse(shape)
         else:
             p.drawPie(shape,int((90-angle/2)*16),angle*16)
-        if self.index==3:
+        if diagram==3:
             p.setPen(QPen(ink,2.2,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap))
             for n,h in enumerate((2,5,3,8,4,6,2)):
                 p.drawLine(5*n-15,-20-h,5*n-15,-20+h)
         else:
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(ink)
-            for x,y in [[(0,-25)],[(-25,-13),(0,-27),(25,-13)],[(0,-21)]][self.index]:
+            for x,y in [[(0,-25)],[(-25,-13),(0,-27),(25,-13)],[(0,-21)]][diagram]:
                 p.drawEllipse(QRectF(x-3,y-5,6,6))
                 p.drawRoundedRect(QRectF(x-5,y+2,10,5),2.5,2.5)
         p.setPen(QPen(QColor('#17191d'),1.5))
@@ -231,7 +244,7 @@ class PickupCard(QPushButton):
             p.drawLine(-4,0,-1,3)
             p.drawLine(-1,3,4,-3)
         p.resetTransform()
-        name,caption,_=PICKUP_MODES[self.index]
+        name,caption,_=self.modes[self.index]
         for text,y,size,color in [(name,97,15,GOLD if selected else '#f2f2f4'),
                                   (caption,120,12,'#b4b8c2')]:
             font=p.font()

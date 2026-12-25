@@ -50,7 +50,12 @@ int main(int argc, char** argv) try {
     std::vector<UVCCameraInfo> devices;
     GetUVCCameraList(devices);
     for (auto &d : devices) {
-        if (d.vendor_id != 0x2e1a || d.product_id != kPUC3ProductFlowId_) continue;
+        if (d.vendor_id != 0x2e1a) continue;
+        const auto pid = d.product_id;
+        const bool original = pid==kLinkId_;
+        const bool fixed = pid==kPUC2ProductHostId_ || pid==kPUC3ProductHostId_;
+        const bool pro = pid==kPUC3ProductFlowId_ || pid==kPUC3ProductHostId_;
+        if (!original && !fixed && !pro && pid!=kPUC2ProductFlowId_) continue;
         if (argc == 1) {
             emit("device", d.display_name);
             continue;
@@ -61,13 +66,24 @@ int main(int argc, char** argv) try {
         string key = argc > 2 ? argv[2] : "";
         int v = argc > 3 ? std::stoi(argv[3]) : 0;
         if (!key.empty() && key != "position" && argc < 4) return 2;
+        if (key.empty()) emit("product",pid);
+        if (fixed && (key=="drive" || key=="pt" || key=="wake" || key=="privacy")) return 2;
+        // Only the tested Pro needs pitch first. Other gimbals follow the SDK header.
+        const bool pitchFirst = pid==kPUC3ProductFlowId_;
+        auto readPose = [&](int32_t& yaw, int32_t& pitch) {
+            return !fixed && (pitchFirst ? x.GetPanTiltAbsoluteValue(pitch,yaw)
+                                        : x.GetPanTiltAbsoluteValue(yaw,pitch));
+        };
+        auto setPose = [&](int32_t yaw, int32_t pitch) {
+            return !fixed && (pitchFirst ? x.SetPanTiltAbsolute(pitch,yaw)
+                                        : x.SetPanTiltAbsolute(yaw,pitch));
+        };
         if (key == "drive" && (argc == 5 || argc == 6))
             return !drive(x,v,std::stoi(argv[4]),argc == 6 ? std::stoi(argv[5]) : 2);
         if (key == "pt" && argc == 5)
-            // The Linux Link 2 Pro XU uses pitch, yaw despite the header's parameter names.
-            return !x.SetPanTiltAbsolute(std::stoi(argv[4]), v);
+            return !setPose(v,std::stoi(argv[4]));
         int32_t pan{}, tilt{};
-        if ((key.empty() || key == "position") && x.GetPanTiltAbsoluteValue(tilt, pan)) emit("pt",pan,tilt);
+        if ((key.empty() || key == "position") && readPose(pan,tilt)) emit("pt",pan,tilt);
         bool privacy{};
         int kind{};
         if (key == "wake") {
@@ -80,18 +96,18 @@ int main(int argc, char** argv) try {
                 std::this_thread::sleep_for(1200ms);
             }
             for (int attempt=0; attempt<2; ++attempt) {
-                bool parked = x.GetPanTiltAbsoluteValue(tilt,pan) && tilt <= -80*3600;
+                bool parked = readPose(pan,tilt) && tilt <= -80*3600;
                 if (x.GetPrivacyMode(kind,privacy) && !privacy && !parked) return 0;
                 x.SetPrivacyMode(false);
                 std::this_thread::sleep_for(250ms);
-                if (parked && x.GetPanTiltAbsoluteValue(tilt,pan) && tilt <= -80*3600)
-                    x.SetPanTiltAbsolute(0,pan);
+                if (parked && readPose(pan,tilt) && tilt <= -80*3600)
+                    setPose(pan,0);
                 std::this_thread::sleep_for(800ms);
             }
             return !x.GetPrivacyMode(kind,privacy) || privacy;
         }
         if (key == "privacy") return !x.SetPrivacyMode(v);
-        if ((key.empty() || key == "position") && x.GetPrivacyMode(kind,privacy))
+        if (!fixed && (key.empty() || key == "position") && x.GetPrivacyMode(kind,privacy))
             emit("privacy",privacy,kind);
         auto readZoom = [&](long& zoom) {
             uint16_t actual{};
@@ -110,7 +126,7 @@ int main(int argc, char** argv) try {
             return 0;
         }
         CameraControlInfo a{}, b{};
-        if (key.empty() && c.GetPanTiltAbsoluteRange(a,b)) emit("bounds",a.min,a.max,b.min,b.max);
+        if (!fixed && key.empty() && c.GetPanTiltAbsoluteRange(a,b)) emit("bounds",a.min,a.max,b.min,b.max);
 
 #define RANGE(id, prop, suffix, type) { \
     if (key == id) return !c.Set##prop##suffix(v); \
@@ -138,11 +154,20 @@ int main(int argc, char** argv) try {
         CONTROL("iso",x,uint16_t,GetISOValue,SetISOValue)
         CONTROL("speed",x,TrackSpeed,GetTrackSpeed,SetTrackSpeed)
         CONTROL("composition",x,CompositionStyle,GetCompositionStyle,SetCompositionStyle)
-        CONTROL("group",x,int,GetDefaultTrackMode,SetDefaultTrackMode)
+        if (!fixed && !original) {
+            CONTROL("group",x,int,GetDefaultTrackMode,SetDefaultTrackMode)
+        }
         CONTROL("noise",x,bool,GetAudioNoiseStatus,EnableAudioNoiseReduction)
         CONTROL("level",x,bool,GetEnableHorizontalCorrection,EnableHorizontalCorrection)
-        if (key == "audio") return !x.SetAudioDirectionMode(AudioDirectionMode(v));
-        if (key.empty()) emit("audio",int(x.GetAudioDirectionMode()));
+        if (key=="audio") {
+            if (original || v<0 || v>(pro ? 3 : 2)) return 2;
+            return pro ? !x.SetAudioDirectionMode(AudioDirectionMode(v))
+                       : !x.SetAudioCaptureMode(AudioCaptureMode(v));
+        }
+        if (key.empty() && !original) {
+            int audio = pro ? int(x.GetAudioDirectionMode()) : int(x.GetAudioCaptureMode());
+            if (audio>=0 && audio<=(pro ? 3 : 2)) emit("audio",audio);
+        }
         float ev{};
         if (key == "ev") return !x.SetExposureCompensation(v/10.f);
         if (key.empty() && x.GetExposureCompensation(ev)) emit("ev",std::lround(ev*10),-30,30,3,0);
@@ -150,22 +175,29 @@ int main(int argc, char** argv) try {
         VideoModeAuxiliaryData aux{};
         if (key == "mode") {
             using namespace std::chrono_literals;
+            auto waitForMode = [&](VideoMode target) {
+                // The device can acknowledge a write while reporting 0xff or a stale mode.
+                for (int i=0; i<30; ++i) {
+                    std::this_thread::sleep_for(100ms);
+                    if (x.GetVideoMode(mode,aux) && mode==target) return true;
+                }
+                return false;
+            };
+            if (fixed && (argc!=4 || VideoMode(v)==VideoMode::AutoComposition)) return 2;
+            if (original && VideoMode(v)==VideoMode::AutoFraming) return 2;
             if (VideoMode(v)==VideoMode::DeskView) {
+                // Fixed lenses require a manual mount adjustment, no motor snapshot.
+                if (fixed) return !x.SetVideoMode(VideoMode::DeskView,{}) ||
+                                  !waitForMode(VideoMode::DeskView);
                 if (!x.GetVideoMode(mode,aux)) return 1;
                 if (mode==VideoMode::DeskView) return 0;
                 // Let any pending zoom or directional motion settle before sampling.
                 std::this_thread::sleep_for(250ms);
-                if (!x.GetPanTiltAbsoluteValue(tilt,pan) || !readZoom(zoom)) return 5;
+                if (!readPose(pan,tilt) || !readZoom(zoom)) return 5;
                 if (!x.SetVideoMode(VideoMode::DeskView,{})) return 1;
-                // A read immediately after SetVideoMode can still report Normal.
-                for (int i=0; i<30; ++i) {
-                    std::this_thread::sleep_for(100ms);
-                    if (x.GetVideoMode(mode,aux) && mode==VideoMode::DeskView) {
-                        emit("before",pan,tilt,zoom);
-                        return 0;
-                    }
-                }
-                return 1;
+                if (!waitForMode(VideoMode::DeskView)) return 1;
+                emit("before",pan,tilt,zoom);
+                return 0;
             }
             if (VideoMode(v)==VideoMode::Normal && argc==7) {
                 const int targetPan=std::stoi(argv[4]), targetTilt=std::stoi(argv[5]);
@@ -178,11 +210,11 @@ int main(int argc, char** argv) try {
                     std::this_thread::sleep_for(100ms);
                     if (!x.GetVideoMode(mode,aux) || mode!=VideoMode::Normal) continue;
                     if (!x.GetPrivacyMode(kind,privacy) || privacy) return 6;
-                    if (sent && x.GetPanTiltAbsoluteValue(tilt,pan) && readZoom(zoom)
+                    if (sent && readPose(pan,tilt) && readZoom(zoom)
                             && std::abs(pan-targetPan)<=720 && std::abs(tilt-targetTilt)<=720
                             && std::abs(zoom-targetZoom)<=1) return 0;
                     if (!sent || i==12) {
-                        if (!x.SetPanTiltAbsolute(targetTilt,targetPan) ||
+                        if (!setPose(targetPan,targetTilt) ||
                             !c.SetZoomAbsolute(targetZoom)) return 6;
                         sent=true;
                     }
@@ -194,15 +226,10 @@ int main(int argc, char** argv) try {
             if (tracking || target==VideoMode::Normal) {
                 // An idle Link can park without setting its privacy flag. Sending
                 // tracking then can leave the device reporting 0xff until wake.
-                if (tracking && x.GetPanTiltAbsoluteValue(tilt,pan) && tilt <= -80*3600 &&
+                if (tracking && readPose(pan,tilt) && tilt <= -80*3600 &&
                     x.GetVideoMode(mode,aux) && mode==VideoMode::Normal) return 7;
                 if (!x.SetVideoMode(target,{})) return 1;
-                // The write is acknowledged before tracking starts or stops.
-                // Wait for the requested mode, ignoring 0xff and stale modes.
-                for (int i=0; i<30; ++i) {
-                    std::this_thread::sleep_for(100ms);
-                    if (x.GetVideoMode(mode,aux) && mode==target) return 0;
-                }
+                if (waitForMode(target)) return 0;
                 return tracking ? 8 : 9;
             }
             if (target==VideoMode::Whiteboard) return !x.SetVideoMode(target,aux);

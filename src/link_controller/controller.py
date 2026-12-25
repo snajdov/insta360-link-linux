@@ -5,8 +5,9 @@ from PyQt6.QtCore import Qt, QSettings, QTimer, QEvent
 from PyQt6.QtGui import QIcon, QPixmap, QShortcut, QKeySequence
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QComboBox,
     QSlider, QScrollArea, QStackedWidget, QButtonGroup, QMenu, QGridLayout)
+from .models import MODELS, usb_product
 from .transport import Camera, Video
-from .widgets import PickupCard, PICKUP_MODES, icon, Pad, Preview, Switch, CENTER, box, button, label, divider
+from .widgets import PickupCard, PICKUP_MODES, CAPTURE_MODES, icon, Pad, Preview, Switch, CENTER, box, button, label, divider
 
 # Link SDK VideoMode values. The same AI Tracking button owns both modes.
 SINGLE_TRACKING = 1
@@ -31,7 +32,9 @@ class Controller(QWidget):
         self.camera.error.connect(self.notify)
         self.video.error.connect(self.preview_error)
         self.video.image.connect(self.frame)
+        self.model=None
         self.controls={}
+        self.rows={}
         self.timers={}
         self.state={}
         self.full=False
@@ -47,7 +50,8 @@ class Controller(QWidget):
         row.addWidget(logo)
         row.addWidget(label('Link Controller','brand'))
         row.addSpacing(14)
-        row.addWidget(label('Insta360 Link 2 Pro','muted'))
+        self.model_label=label('','muted')
+        row.addWidget(self.model_label)
         row.addStretch()
         self.status=label('','muted')
         row.addWidget(self.status)
@@ -142,14 +146,22 @@ class Controller(QWidget):
         if discover: self.watcher.start(2500)
 
     def resizeEvent(self,event):
+        self.mode_labels()
+        super().resizeEvent(event)
+
+    def mode_labels(self):
         compact = self.width()<1100
         for value,title,symbol in MODES:
+            if value==SINGLE_TRACKING and self.model and not self.model.gimbal:
+                title='Auto Framing'
             item=self.modebuttons[value]
             item.setIcon(QIcon() if compact else icon(symbol))
             item.setText(title if compact else ' '+title)
-        super().resizeEvent(event)
 
     def view(self):
+        page=self.col
+        self.gimbal_panel,self.col=box(True,gap=16)
+        page.addWidget(self.gimbal_panel)
         self.col.addWidget(label('Gimbal control','section'))
         self.pad=Pad(self.move,self.camera.stop_motion)
         self.col.addWidget(self.pad,0,CENTER)
@@ -167,10 +179,13 @@ class Controller(QWidget):
         self.col.addWidget(self.gimbal_speed)
         self.gimbal_speed.valueChanged.connect(lambda v:speed_label.setText(f'{v} / 10'))
         self.gimbal_speed.valueChanged.connect(lambda v:self.prefs.setValue('gimbalSpeed',v))
+        self.col=page
         self.slider('zoom','Zoom')
         self.reset_zoom=button('Reset zoom to 1×',self.reset_magnification,'flat')
         self.col.addWidget(self.reset_zoom)
         self.col.addWidget(divider())
+        self.preset_panel,self.col=box(True,gap=16)
+        page.addWidget(self.preset_panel)
         self.col.addWidget(label('Position presets','section'))
         group,row=box()
         self.presets=[]
@@ -182,7 +197,9 @@ class Controller(QWidget):
             self.presets.append(b)
         self.col.addWidget(group)
         self.col.addWidget(divider())
-        self.col.addWidget(label('AI tracking','section'))
+        self.col=page
+        self.tracking_title=label('AI tracking','section')
+        self.col.addWidget(self.tracking_title)
         self.combo('group','Subject',['One person','Group'])
         self.controls['group'].setToolTip('Group automatically frames everyone the camera detects.')
         self.tracking_hint=label('','muted')
@@ -209,7 +226,8 @@ class Controller(QWidget):
         self.combo('frequency','Anti-flicker',['Off','50 Hz','60 Hz','Auto'])
 
     def audio(self):
-        self.col.addWidget(label('Microphone pickup','section'))
+        self.audio_title=label('Microphone pickup','section')
+        self.col.addWidget(self.audio_title)
         self.pickups=QButtonGroup(self)
         grid=QGridLayout()
         grid.setSpacing(10)
@@ -226,7 +244,7 @@ class Controller(QWidget):
         self.col.addWidget(divider())
         self.switch('noise','Noise reduction')
         self.col.addWidget(divider())
-        note=label('These settings apply to the Link 2 Pro microphone. Select it as the input in your calling or recording app.','muted')
+        note=label('Select the camera microphone as the input in your calling or recording app.','muted')
         note.setWordWrap(True)
         self.col.addWidget(note)
 
@@ -254,12 +272,13 @@ class Controller(QWidget):
         row.addWidget(w)
         self.col.addWidget(group)
         w.setAccessibleName(title)
+        return group
 
     def switch(self,key,title):
         w=Switch()
         w.clicked.connect(lambda on:self.set_value(key,int(on)))
         self.controls[key]=w
-        self.line(title,w)
+        self.rows[key]=self.line(title,w)
 
     def combo(self,key,title,names,values=None):
         w=QComboBox()
@@ -267,11 +286,11 @@ class Controller(QWidget):
             w.addItem(str(name),i if values is None else values[i])
         w.activated.connect(lambda i:self.set_value(key,w.itemData(i)))
         self.controls[key]=w
-        self.line(title,w)
+        self.rows[key]=self.line(title,w)
 
     def slider(self,key,title):
         value=label('—','value')
-        self.line(title,value)
+        self.rows[key]=self.line(title,value)
         w=QSlider(Qt.Orientation.Horizontal)
         w.setAccessibleName(title)
         w.setFixedHeight(19)
@@ -304,13 +323,15 @@ class Controller(QWidget):
         self.camera.request('zoom',slider.base)
 
     def set_value(self,key,v):
+        if key=='mode' and v==6 and not self.has_gimbal:
+            self.notify('Tilt the camera mount toward your desk manually for DeskView.')
         if key=='mode':
-            self.restoring_view=self.value('mode')==6 and v==0
+            self.restoring_view=self.value('mode')==6 and v==0 and self.has_gimbal
         if key=='mode' and self.timers['zoom'].isActive():
             self.timers['zoom'].stop()
             if self.value('mode')!=6:
                 self.camera.request('zoom',self.value('zoom'))
-        if key=='mode' and v==SINGLE_TRACKING and self.value('group'):
+        if key=='mode' and v==SINGLE_TRACKING and (not self.has_gimbal or self.value('group')):
             v=GROUP_FRAMING
         self.state[key][0]=v
         if key=='f5': self.stop_video()
@@ -322,40 +343,72 @@ class Controller(QWidget):
             self.camera.request('mode',mode)
         self.availability()
 
+    @property
+    def has_gimbal(self):
+        return self.model is None or self.model.gimbal
+
+    def configure_model(self):
+        self.model=MODELS.get(self.value('product'))
+        name=f'Insta360 {self.model.name}' if self.model else ''
+        if self.model and self.model.experimental:
+            name+='  ·  Experimental'
+        self.model_label.setText(name)
+        self.mode_labels()
+        self.gimbal_panel.setVisible(self.has_gimbal)
+        self.preset_panel.setVisible(self.has_gimbal)
+        self.privacy.setVisible(self.has_gimbal and (not self.state or 'privacy' in self.state))
+        self.tracking_title.setText('AI tracking' if self.has_gimbal else 'Auto framing')
+        self.modebuttons[6].setToolTip('Tilt the camera down to show your desk.' if self.has_gimbal
+                                       else 'Tilt the mount toward the desk manually.')
+        self.audio_modes=PICKUP_MODES if not self.model or self.model.pro else CAPTURE_MODES
+        if self.value('product')==0x4c01:
+            self.audio_modes=()
+        self.audio_title.setText('Microphone pickup' if self.audio_modes else 'Microphone')
+        for i,card in enumerate(self.pickups.buttons()):
+            card.setVisible(i<len(self.audio_modes))
+            if i<len(self.audio_modes):
+                card.configure(self.audio_modes)
+
     def availability(self):
         audio=self.state.get('audio',[-1])[0]
-        valid=0<=audio<len(PICKUP_MODES)
+        valid=0<=audio<len(self.audio_modes)
         self.pickups.setExclusive(False)
         for i,card in enumerate(self.pickups.buttons()):
-            card.setEnabled(valid)
-            card.setChecked(i==audio)
+            card.setEnabled(valid and i<len(self.audio_modes))
+            card.setChecked(valid and i==audio)
         self.pickups.setExclusive(True)
-        self.pickup_note.setText(PICKUP_MODES[audio][2] if valid else 'Connect your camera to select a pickup mode.')
+        note='Pickup modes are unavailable on this camera.' if self.state else 'Connect your camera to select a pickup mode.'
+        self.pickup_note.setText(self.audio_modes[audio][2] if valid else note)
         for key,w in self.controls.items():
             active=key in self.state
+            visible=active or not self.state
+            self.rows[key].setVisible(visible)
+            if isinstance(w,QSlider): w.setVisible(visible)
             if key=='focus': active &= 'af' in self.state and not self.value('af')
             if key=='temperature': active &= 'awb' in self.state and not self.value('awb')
             if key in ('iso','shutter'): active &= 'ae' in self.state and not self.value('ae')
-            if key=='ev': active &= bool(self.value('ae'))
-            if key in ('g1','g2','g3'): active &= bool(self.value('f4'))
+            if key=='ev': active &= bool(self.value('ae')) and (self.value('product')==0x4c06 or not self.value('f2'))
+            if key in ('g1','g2','g3') and 'f4' in self.state: active &= bool(self.value('f4'))
             if isinstance(w,QComboBox): active &= w.count()>0
             w.setEnabled(active)
-        manual='pt' in self.state and 'bounds' in self.state and not self.value('mode') and not self.value('privacy')
+        manual=self.has_gimbal and 'pt' in self.state and 'bounds' in self.state and not self.value('mode') and not self.value('privacy')
         if audio==3:
             self.controls['noise'].setEnabled(False)
         self.controls['noise'].setChecked(audio!=3 and bool(self.value('noise')))
         if not manual or self.waking: self.camera.stop_motion()
         self.pad.setEnabled(manual and not self.waking)
+        self.reset_zoom.setVisible(not self.state or 'zoom' in self.state)
         self.reset_zoom.setEnabled('zoom' in self.state and not self.waking)
         # Retain the original on-disk order for views saved by the first release.
         for i,b in enumerate(self.presets):
             b.setEnabled(manual and 'zoom' in self.state)
-            saved=self.prefs.contains(f'position{i}')
+            saved=self.prefs.contains(self.preset_key(i))
             b.setText(f'View {i+1}' if saved else f'+  {i+1}')
             b.setToolTip('Recall view • Right-click to replace or clear' if saved else 'Save current position and zoom')
         tracking=self.value('mode') in TRACKING_MODES
-        self.tracking_hint.setVisible(bool(self.value('group')))
-        self.tracking_hint.setText('Auto-framing everyone in view.' if tracking else
+        self.tracking_hint.setVisible(not self.has_gimbal or bool(self.value('group')))
+        self.tracking_hint.setText('The lens is fixed. Auto Framing uses digital cropping.' if not self.has_gimbal else
+                                   'Auto-framing everyone in view.' if tracking else
                                    'Select AI Tracking to frame everyone in view.')
         for v,b in self.modebuttons.items():
             b.setEnabled('mode' in self.state and not self.value('privacy') and not self.waking)
@@ -376,8 +429,12 @@ class Controller(QWidget):
             self.camera.request('pt',0,0)
             self.availability()
 
+    def preset_key(self,i):
+        pid=self.value('product')
+        return f'position{i}' if pid==0x4c06 else f'{pid:04x}/position{i}'
+
     def preset(self,i,replace=False):
-        key=f'position{i}'
+        key=self.preset_key(i)
         if replace or not self.prefs.contains(key):
             self.prefs.setValue(key,[*reversed(self.state['pt']),self.value('zoom')])
         else:
@@ -391,22 +448,27 @@ class Controller(QWidget):
     def preset_menu(self,i,pt):
         menu=QMenu(self)
         menu.addAction('Save current view',lambda:self.preset(i,True))
-        menu.addAction('Clear view',lambda:self.prefs.remove(f'position{i}'))
+        menu.addAction('Clear view',lambda:self.prefs.remove(self.preset_key(i)))
         menu.exec(self.presets[i].mapToGlobal(pt))
         self.availability()
 
     def sync(self,state):
         # A settings read may finish while a slider write is still debouncing.
-        if state:
+        if state.get('product')!=self.state.get('product'):
+            self.camera.before_desk=None
+            if self.video.process:
+                self.stop_video()
+        if state and state.get('product')==self.state.get('product'):
             for key,timer in self.timers.items():
                 if timer.isActive() and key in self.state:
                     state[key]=self.state[key]
         else:
             for timer in self.timers.values(): timer.stop()
         # A gesture or another controller may override the saved subject.
-        if state.get('mode',[0])[0] in TRACKING_MODES:
+        if 'group' in state and state.get('mode',[0])[0] in TRACKING_MODES:
             state['group']=[int(state['mode'][0]==GROUP_FRAMING)]
         self.state=state
+        self.configure_model()
         self.restoring_view=False
         woke=self.waking
         self.waking=False
@@ -457,7 +519,7 @@ class Controller(QWidget):
         self.expand.setEnabled(bool(self.video.process))
         self.action.setEnabled(True)
         if not connected:
-            title,sub,action='No camera connected','Connect your Insta360 Link 2 Pro via USB.','Find camera'
+            title,sub,action='No camera connected','Connect an Insta360 Link webcam via USB.','Find camera'
         elif self.waking:
             title,sub,action='Waking camera…','Waiting for the gimbal to return.','Please wait'
             self.action.setEnabled(False)
@@ -603,17 +665,20 @@ class Controller(QWidget):
             if not os.path.exists(self.camera.path):
                 self.sync({})
                 self.scan()
-            elif self.video.process:
-                self.camera.request('position')
+            else:
+                node=Path('/sys/class/video4linux')/Path(self.camera.path).name
+                product=usb_product(node)
+                if product and product!=self.value('product'):
+                    self.sync({})
+                    self.scan()
+                elif self.video.process:
+                    self.camera.request('position')
         else:
             # Avoid querying unrelated webcams every few seconds.
             for node in Path('/sys/class/video4linux').glob('video*'):
-                try:
-                    if (node/'name').read_text().startswith('Insta360 Link 2 Pro') and (Path('/dev')/node.name).exists():
-                        self.scan()
-                        break
-                except OSError:
-                    continue
+                if usb_product(node) and (Path('/dev')/node.name).exists():
+                    self.scan()
+                    break
 
     def notify(self,text):
         self.notice.setText(text)

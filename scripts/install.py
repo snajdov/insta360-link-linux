@@ -25,7 +25,7 @@ FILES = (
     'resources/style.qss', ICON_RESOURCE,
     'resources/icons/down.svg', 'resources/icons/camera.svg',
     'src/link_controller/__init__.py', 'src/link_controller/__main__.py',
-    'src/link_controller/paths.py', 'src/link_controller/controller.py',
+    'src/link_controller/models.py', 'src/link_controller/paths.py', 'src/link_controller/controller.py',
     'src/link_controller/transport.py', 'src/link_controller/widgets.py',
 )
 
@@ -39,7 +39,7 @@ def desktop_entry():
     return f"""[Desktop Entry]
 Type=Application
 Name=Link Controller for Linux
-Comment=Control an Insta360 Link 2 Pro
+Comment=Control an Insta360 Link webcam
 Exec="{executable}"
 Icon={ICON.stem}
 Terminal=false

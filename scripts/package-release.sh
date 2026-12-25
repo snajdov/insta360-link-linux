@@ -43,7 +43,7 @@ cat >> "$notes" <<NOTES
 
 ## Install or upgrade
 
-This free, unofficial app supports the Insta360 Link 2 Pro on x86-64 Linux desktops with glibc. Setup requires internet access.
+This free, unofficial app runs on x86-64 Linux desktops with glibc. Setup requires internet access. Link 2 Pro is hardware-tested. Link, Link 2, Link 2C and Link 2C Pro support is experimental.
 
 1. Close the app and download [$name.zip]($download/$name.zip).
 2. To verify the download, save the [SHA-256 checksum]($download/$name.zip.sha256) beside the ZIP and run \`sha256sum -c $name.zip.sha256\`.

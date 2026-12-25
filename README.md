@@ -8,9 +8,11 @@
 [![Linux build status](https://github.com/snajdov/insta360-link-linux/actions/workflows/linux.yml/badge.svg?branch=main)](https://github.com/snajdov/insta360-link-linux/actions/workflows/linux.yml)
 [![License GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-5796de)](LICENSE)
 
-**Frame your shot, follow a group, or show your desk with the Insta360 Link 2 Pro.**
+**Control your Insta360 Link webcam from Linux.**
 
-A free, open-source desktop app for Linux. Adjust the camera before a call or while another app uses it, where the driver allows.
+Adjust your framing, image and microphone before a call or while another app uses the camera, where the driver allows.
+
+**Link 2 Pro** is hardware-tested. **Link, Link 2, Link 2C and Link 2C Pro** support is experimental. [Compare models](#compatibility).
 
 <a href="https://github.com/snajdov/insta360-link-linux/releases/latest"><img src="docs/assets/install.svg" height="48" alt="Download"></a> &nbsp; <a href="#app-tour"><img src="docs/assets/controls.svg" height="48" alt="App tour"></a>
 
@@ -27,7 +29,10 @@ A free, open-source desktop app for Linux. Adjust the camera before a call or wh
 
 ## Install
 
-You need **one Insta360 Link 2 Pro**, an **x86-64 Linux desktop** with glibc, and an internet connection for the initial download.
+You need **one [supported Insta360 Link webcam](#compatibility)**, an **x86-64 Linux desktop** with glibc, and an internet connection for the initial download.
+
+> [!NOTE]
+> Releases up to and including v1.0.2 only detect the Link 2 Pro. For the other four models, use a newer release or [download the main branch ZIP](https://github.com/snajdov/insta360-link-linux/archive/refs/heads/main.zip), extract it and continue with step 2.
 
 1. Open the [latest release](https://github.com/snajdov/insta360-link-linux/releases/latest). Under **Assets**, download the versioned `link-controller-linux-vX.Y.Z.zip` file and extract it.
 2. Open a terminal in the folder containing `install.sh` and run this command as your regular desktop user.
@@ -65,6 +70,8 @@ Uninstall keeps your preferences, presets and shared system packages. It does no
 
 ## App tour
 
+The examples below show the **Link 2 Pro**. The header identifies the connected model. The app hides or disables controls that the model or firmware does not expose.
+
 | Mode | When to use it | How to get started |
 | --- | --- | --- |
 | **Standard** | Set up a fixed shot. | Tap an arrow to nudge the camera or hold to move. Adjust speed from 1 to 10. The center button returns the gimbal to zero. |
@@ -72,7 +79,7 @@ Uninstall keeps your preferences, presets and shared system packages. It does no
 | **DeskView** | Show a sketch, document or demonstration. | The lens tilts down. Switch directly back to **Standard** in the same session to restore pan, tilt and zoom. |
 | **Whiteboard** | Share a board during a presentation. | Point the camera at the board, select **Whiteboard**, then check the framing in preview. |
 
-**Save a view** with any of the three **+** buttons. Click a saved view to recall it, or right-click to replace or clear it. Manual gimbal speed and AI tracking speed are independent.
+**On gimbal models**, save a view with any of the three **+** buttons. Click a saved view to recall it, or right-click to replace or clear it. Presets are stored separately by camera model. Manual gimbal speed and AI tracking speed are independent.
 
 <table>
 <tr>
@@ -96,7 +103,23 @@ Uninstall keeps your preferences, presets and shared system packages. It does no
 
 ## Compatibility
 
-The app targets the **Insta360 Link 2 Pro** (USB ID `2e1a:4c06`). Other Link models, multiple simultaneous cameras, ARM and musl-based systems are unsupported. The app does not provide filters, virtual camera output or firmware updates.
+One installer covers the five cameras in the [Insta360 Linux SDK guide](https://github.com/Insta360Develop/Insta360-Developer_Docs/blob/main/docs/en/sdk/link/uvc/guide.md). Connect one camera at a time. The app detects the model by USB product ID.
+
+| Camera | USB ID | Framing | Microphone modes | Verification |
+| --- | --- | --- | --- | --- |
+| Link 2 Pro | `2e1a:4c06` | Gimbal, AI Tracking, group framing | Standard, Wide, Focus, Original | **Hardware-tested** |
+| Link 2C Pro | `2e1a:4c05` | Fixed lens, Auto Framing | Standard, Wide, Focus, Original | **Experimental** |
+| Link 2 | `2e1a:4c04` | Gimbal, AI Tracking, group framing | Near, Far, Live broadcast | **Experimental** |
+| Link 2C | `2e1a:4c03` | Fixed lens, Auto Framing | Near, Far, Live broadcast | **Experimental** |
+| Link | `2e1a:4c01` | Gimbal, single-person AI Tracking | Noise reduction if reported | **Experimental** |
+
+**Experimental** means the app has been tested with simulated settings for that model. Physical hardware verification is still needed. Available controls depend on firmware. Please [report your results](https://github.com/snajdov/insta360-link-linux/issues/new/choose) with the model, firmware, distribution and which controls worked. Omit serial numbers and camera footage.
+
+On **Link 2C and Link 2C Pro**, Auto Framing uses digital cropping. Tilt the mount manually for DeskView and use the physical privacy shutter. Motor controls, position presets and automatic gimbal restoration are unavailable.
+
+Multiple simultaneous cameras, ARM and musl-based systems are unsupported. The app does not provide filters, virtual camera output or firmware updates.
+
+### Linux distributions
 
 | Distribution | Installer | Verification |
 | --- | --- | --- |
