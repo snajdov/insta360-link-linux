@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+QWidget {background:transparent;color:#f2f2f4;font: 14px "Inter","Ubuntu Sans","DejaVu Sans";}
+#root,QDialog {background:#131416}
+#bar {background:#1c1d20;border-bottom:1px solid #303135}
+#brand {font-size:18px;font-weight:700}
+#title {font-size:22px;font-weight:700}
+#section {font-weight:600;font-size:15px}
+#muted {color:#a5a7af;font-size:13px}
+#value {color:#dedfe3;font-weight:500}
+#panel {background:#1e1f22;border:1px solid #303135;border-radius:15px}
+#rule {background:#333438}
+QPushButton,QComboBox {background:#2d2f33;border:1px solid #3a3b41;border-radius:8px;padding:8px 12px;font-weight:500}
+QPushButton:hover,QComboBox:hover {background:#383a40;border-color:#55585f}
+QPushButton:pressed {background:#47494e}
+QPushButton:checked {color:#ffd344;background:#383121;border:1px solid #aa8c2e}
+QPushButton:disabled,QComboBox:disabled,QLabel:disabled {color:#787b83}
+QPushButton:focus,QComboBox:focus {border-color:#d0ac42}
+#primary {background:#ffd132;color:#18191b;border:none;font-weight:700;padding:11px 22px;border-radius:9px}
+#primary:hover {background:#ffe169}
+#primary:disabled {background:#393b40;color:#999}
+#flat {background:transparent;border:none;padding:6px}
+#flat:hover {background:#343539}
+#tab {border:none;background:transparent;border-radius:0;color:#b0b1b9;border-bottom:2px solid #333438;padding:15px 4px}
+#tab:checked {border-bottom:2px solid #ffd132;color:#ffd132}
+#tab:hover {background:#292a2d}
+#mode {padding:16px 4px;font-size:14px}
+QComboBox {padding-right:24px}
+QComboBox::drop-down {width:24px;border:none}
+QComboBox::down-arrow {image:url(down.svg)}
+QAbstractItemView,QMenu,QToolTip {background:#292a2e;color:white;selection-background-color:#48494d;border:1px solid #444;padding:5px}
+QMenu::item {padding:7px 16px}
+QMenu::item:selected {background:#4a4b4f}
+QSlider::groove:horizontal {height:5px;border-radius:2px;background:#46474d}
+QSlider::sub-page:horizontal {background:#ffcf32;border-radius:2px}
+QSlider::sub-page:horizontal:disabled {background:#63656a}
+QSlider::handle:horizontal {background:#f2f2f2;width:15px;margin:-5px 0;border-radius:7px}
+QSlider::handle:horizontal:disabled {background:#808188}
+QScrollArea {border:none}
+QScrollBar:vertical {width:6px;background:transparent}
+QScrollBar::handle:vertical {background:#505157;border-radius:3px;min-height:30px}
+QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0}
+#pickup {background:#26282d;border:1px solid #3b3e45;border-radius:12px;padding:0}
+#pickup:hover {background:#303339;border-color:#777c87}
+#pickup:checked {background:#373124;border-color:#ffd132}
+#pickup:focus {border:2px solid #f1eee3}

@@ -1,0 +1,257 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+import unittest
+from tempfile import TemporaryDirectory
+from PyQt6.QtCore import QSettings
+from unittest.mock import patch
+from PyQt6.QtCore import QEventLoop, QTimer
+from PyQt6.QtWidgets import QApplication
+from controller import Controller, configure_application
+from transport import Camera, Video, ROOT, settings
+
+REPORT = b"""
+vendor log
+@pt 520000 0
+@bounds -522000 522000 -324000 360000
+@zoom 100 100 400 1 100
+@audio 0
+@noise 1
+@af 1
+@focus 95 0 100 1 50
+@ae 1
+@ev 0 -30 30 3 0
+@choice 800
+@shutter 800
+@format 1920 1080 30
+@format 1920 1080 30
+@format 3840 2160 30
+@mode 0
+@group 0
+@privacy 0 0
+@ready 1
+"""
+app=QApplication([])
+app.setStyle('Fusion')
+app.setStyleSheet((ROOT/'style.qss').read_text())
+
+class Tests(unittest.TestCase):
+    def setUp(self):
+        mock=patch.object(Camera,'request')
+        self.send=mock.start()
+        self.addCleanup(mock.stop)
+        directory=TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        prefs=QSettings(directory.name+'/test.ini',QSettings.Format.IniFormat)
+        settings_patch=patch('controller.QSettings',return_value=prefs)
+        settings_patch.start()
+        self.addCleanup(settings_patch.stop)
+        self.win=Controller()
+        self.addCleanup(self.win.close)
+        self.win.sync(settings(REPORT))
+
+    def test_desktop_identity(self):
+        from scripts.install import DESKTOP, desktop_entry
+        configure_application(app)
+        self.assertEqual(app.desktopFileName(),DESKTOP.stem)
+        self.assertEqual(app.applicationName(),DESKTOP.stem)
+        self.assertIn(f'StartupWMClass={app.applicationName()}',desktop_entry().splitlines())
+        self.assertIn('StartupNotify=false',desktop_entry().splitlines())
+
+    def test_startup(self):
+        self.send.assert_called_once_with('scan')
+        self.assertIsNone(self.win.video.process)
+        self.assertEqual(self.win.formats.count(),2)
+        self.assertEqual(self.win.formats.currentData(),(1920,1080,30))
+        self.assertFalse(self.win.controls['focus'].isEnabled())
+        self.win.controls['af'].click()
+        self.send.assert_called_with('af',0)
+        self.assertTrue(self.win.controls['focus'].isEnabled())
+
+    def test_pad(self):
+        pad=self.win.pad
+        for row,col,x,y in [(1,2,1,0),(1,0,-1,0),(0,1,0,1),(2,1,0,-1)]:
+            b=pad.layout().itemAtPosition(row,col).widget()
+            self.assertFalse(b.autoRepeat())
+            with patch.object(self.win.camera.process,'closeWriteChannel') as stop:
+                b.pressed.emit()
+                self.send.assert_called_with('drive',x,y,2)
+                self.win.camera.active='drive'
+                self.win.camera.heartbeat.start()
+                b.released.emit()
+                stop.assert_called_once()
+                self.assertFalse(self.win.camera.heartbeat.isActive())
+                self.win.camera.active=None
+                self.win.camera.timeout.stop()
+        self.win.move(0,0)
+        self.send.assert_called_with('pt',0,0)
+        self.win.modebuttons[1].click()
+        self.send.assert_called_with('mode',1)
+        self.assertFalse(self.win.pad.isEnabled())
+
+    def test_gimbal_speed(self):
+        w=self.win
+        self.assertEqual(w.gimbal_speed.value(),2)
+        for speed in (1,6,10):
+            self.send.reset_mock()
+            w.gimbal_speed.setValue(speed)
+            self.send.assert_not_called()
+            w.move(0,1)
+            self.send.assert_called_once_with('drive',0,1,speed)
+        reopened=Controller()
+        self.addCleanup(reopened.close)
+        self.assertEqual(reopened.gimbal_speed.value(),10)
+        reopened.sync(settings(REPORT))
+        reopened.move(-1,0)
+        self.send.assert_called_with('drive',-1,0,10)
+
+    def test_motion_cancel(self):
+        camera=self.win.camera
+        camera.pending['drive']=(1,0,2)
+        self.win.tabs.button(2).click()
+        self.assertNotIn('drive',camera.pending)
+        camera.active='drive'
+        camera.heartbeat.start()
+        self.win.tabs.button(1).click()
+        self.assertFalse(camera.heartbeat.isActive())
+        camera.active=None
+        camera.timeout.stop()
+
+    def test_pickup_cards(self):
+        w=self.win
+        self.assertEqual(w.pickups.checkedId(),0)
+        for i in (1,2,3,0):
+            w.pickups.button(i).click()
+            self.send.assert_called_with('audio',i)
+            self.assertEqual(w.pickups.checkedId(),i)
+            self.assertEqual(w.controls['noise'].isEnabled(),i!=3)
+        w.sync(settings(REPORT.replace(b'@audio 0',b'@audio 2')))
+        self.assertEqual(w.pickups.checkedId(),2)
+        w.sync({})
+        self.assertEqual(w.pickups.checkedId(),-1)
+        self.assertFalse(w.pickups.button(0).isEnabled())
+
+    def test_choose_group_before_tracking(self):
+        w=self.win
+        w.controls['group'].activated.emit(1)
+        self.send.assert_called_with('group',1)
+        self.assertEqual(w.value('mode'),0)
+        w.modebuttons[1].click()
+        self.send.assert_called_with('mode',7)
+        self.assertTrue(w.modebuttons[1].isChecked())
+        self.assertFalse(w.pad.isEnabled())
+
+    def test_switch_live_subject_both_ways(self):
+        w=self.win
+        w.modebuttons[1].click()
+        self.send.reset_mock()
+        w.controls['group'].activated.emit(1)
+        w.controls['group'].activated.emit(0)
+        self.assertEqual([c.args for c in self.send.call_args_list],
+                         [('group',1),('mode',7),('group',0),('mode',1)])
+
+    def test_tracking_readback_overrides_saved_default(self):
+        w=self.win
+        for mode,default,subject in [(7,0,1),(1,1,0),(0,1,1)]:
+            state=settings(REPORT)
+            state.update(mode=[mode],group=[default])
+            w.sync(state)
+            self.assertEqual(w.controls['group'].currentData(),subject)
+            self.assertEqual(w.modebuttons[1].isChecked(),mode!=0)
+        w.modebuttons[1].click()
+        self.send.assert_called_with('mode',7)
+
+    def test_wake_from_parked_camera(self):
+        w=self.win
+        w.sync(settings(REPORT.replace(b'@privacy 0',b'@privacy 1')))
+        self.assertFalse(w.pad.isEnabled())
+        self.assertTrue(w.action.isEnabled())
+        with patch.object(Video,'start') as start:
+            start.side_effect=lambda *_: setattr(w.video,'process',object())
+            with patch.object(QTimer,'singleShot') as later:
+                w.action.click()
+                start.assert_called_once()
+                self.assertTrue(w.waking)
+                later.call_args.args[1]()
+                self.send.assert_called_with('wake',0)
+            w.video.process=None
+        w.sync(settings(REPORT))
+        self.assertFalse(w.waking)
+        self.assertTrue(w.pad.isEnabled())
+
+    def test_deskview_and_standard(self):
+        w=self.win
+        self.assertEqual(set(w.modebuttons),{0,1,4,6})
+        w.modebuttons[6].click()
+        self.send.assert_called_with('mode',6)
+        self.assertTrue(w.modebuttons[6].isChecked())
+        w.modebuttons[0].click()
+        self.send.assert_called_with('mode',0)
+        self.assertTrue(w.pad.isEnabled())
+
+    def test_deskview_snapshot_lifetime(self):
+        from PyQt6.QtCore import QProcess
+        camera=self.win.camera
+        def finish(key,data):
+            camera.active=key
+            with (patch.object(camera.process,'readAllStandardOutput',return_value=data),
+                  patch.object(camera.process,'readAllStandardError')):
+                camera.finished(0,QProcess.ExitStatus.NormalExit)
+        finish('mode',b'@before 10800 7200 125\n')
+        finish('read',REPORT.replace(b'@mode 0',b'@mode 6'))
+        finish('mode',b'')  # Re-selecting DeskView must preserve the snapshot.
+        self.assertEqual(camera.mode_args((0,)),(0,10800,7200,125))
+        self.assertEqual(camera.mode_args((1,)),(1,))
+        finish('read',REPORT)
+        self.assertEqual(camera.mode_args((0,)),(0,))
+
+    def test_deskview_flushes_zoom_before_capture(self):
+        w=self.win
+        self.send.reset_mock()
+        w.controls['zoom'].setValue(25)
+        w.modebuttons[6].click()
+        self.assertFalse(w.timers['zoom'].isActive())
+        self.assertEqual([call.args for call in self.send.call_args_list],
+                         [('zoom',125),('mode',6)])
+        w.modebuttons[0].click()
+        w.apply_preview_zoom()
+        self.send.assert_called_with('mode',0)
+
+    def test_zoom_applied_once_and_reset_even_at_minimum(self):
+        from PyQt6.QtGui import QImage
+        w=self.win
+        self.send.reset_mock()
+        for _ in range(2):
+            w.frame(QImage(2,2,QImage.Format.Format_RGB32))
+        self.assertEqual([c.args for c in self.send.call_args_list],[('zoom',100),('position',)])
+        w.reset_zoom.click()
+        self.send.assert_called_with('zoom',100)
+        w.position({'zoom':[120]})
+        self.assertEqual(w.controls['zoom'].value(),20)
+        w.reset_zoom.click()
+        self.assertEqual(w.value('zoom'),100)
+
+    def test_disconnect(self):
+        self.win.controls['zoom'].setValue(50)
+        self.assertEqual(self.win.value('zoom'),150)
+        self.win.sync({})
+        self.assertFalse(self.win.timers['zoom'].isActive())
+        self.assertFalse(self.win.controls['zoom'].isEnabled())
+        self.assertFalse(self.win.play.isEnabled())
+
+    def test_stream(self):
+        video=Video()
+        frames=[]
+        loop=QEventLoop()
+        video.image.connect(lambda im:(frames.append(im.size()),loop.quit()))
+        from PyQt6.QtCore import QProcess
+        start=QProcess.start
+        def synthetic(p,exe,args):
+            start(p,exe,['-nostdin','-loglevel','error','-re','-f','lavfi',
+                         '-i','testsrc2=size=640x360:rate=10','-c:v','mjpeg',
+                         '-threads','1','-f','mjpeg','pipe:1'])
+        with patch.object(QProcess,'start',synthetic):
+            video.start('synthetic',(640,360,10))
+        QTimer.singleShot(4000,loop.quit)
+        loop.exec()
+        video.stop()
+        self.assertTrue(frames)
+        self.assertEqual(frames[0].width(),640)

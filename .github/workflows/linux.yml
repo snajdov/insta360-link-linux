@@ -1,0 +1,18 @@
+name: Linux
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        base: ['debian:bookworm-slim', 'ubuntu:24.04', 'fedora:44', 'archlinux:base']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build, install, test, upgrade and uninstall
+        run: docker build --output=type=cacheonly --progress=plain -f scripts/Dockerfile --build-arg BASE="${{ matrix.base }}" .

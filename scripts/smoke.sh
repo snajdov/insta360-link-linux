@@ -1,0 +1,19 @@
+#!/bin/sh
+# Verify the installed copy works from outside the source tree.
+set -eu
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+export HOME="$work/Test User"
+export XDG_DATA_HOME="$HOME/Local Data"
+export XDG_CONFIG_HOME="$HOME/Preferences"
+mkdir -p "$HOME"
+bash install.sh --no-deps
+bin="$HOME/.local/bin/link-controller"
+desktop="${XDG_DATA_HOME:-$HOME/.local/share}/applications/link-controller-linux.desktop"
+test -f "$desktop"
+if command -v desktop-file-validate >/dev/null; then desktop-file-validate "$desktop"; fi
+(cd / && "$bin" --check)
+bash install.sh --no-deps
+"$bin" --uninstall
+test ! -e "$desktop"
+test ! -L "$bin"

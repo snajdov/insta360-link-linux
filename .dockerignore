@@ -1,0 +1,12 @@
+**
+!scripts/
+!scripts/**
+!*.py
+!*.svg
+!*.qss
+!*.sh
+!*.cpp
+!link-controller
+!LICENSE
+!README.md
+!Makefile

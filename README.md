@@ -1,0 +1,162 @@
+<div align="center">
+
+<img src="link.svg" width="88" alt="Link Controller camera icon">
+
+# Link Controller for Linux
+
+**Frame your shot, follow a group, or show your desk with the Insta360 Link 2 Pro.**
+
+A free, open-source desktop app for Linux. Adjust the camera before a call or while another app uses it, where the driver allows.
+
+<a href="#install"><img src="docs/assets/install.svg" height="42" alt="Get started"></a> &nbsp; <a href="#app-tour"><img src="docs/assets/controls.svg" height="42" alt="App tour"></a>
+
+[Compatibility](#compatibility) · [Privacy](#privacy-and-camera-access) · [Troubleshooting](#troubleshooting) · [Development](#development) · [GPL-3.0-or-later](LICENSE)
+
+</div>
+
+> [!IMPORTANT]
+> **Unofficial community project.** This is not an official Insta360 application. The project is independent and is not affiliated with, sponsored by, endorsed by, or supported by Insta360. It is **free to use**. Bugs and errors may occur. **Use it at your own risk.** See [license and disclaimer](#license-and-disclaimer).
+
+<p align="center">
+  <img src="preview.png" width="1000" alt="Link Controller on Linux with preview off, gimbal arrows, speed, zoom, three position presets and four camera modes">
+</p>
+
+## Install
+
+You need **one Insta360 Link 2 Pro**, an **x86-64 Linux desktop** with glibc, and an internet connection for the initial download.
+
+1. Choose **Code → Download ZIP** on GitHub and extract it.
+2. Open a terminal in the folder containing `install.sh` and run this command as your regular desktop user.
+
+   ```bash
+   bash install.sh
+   ```
+
+3. Connect the camera by USB. Open **Link Controller for Linux** from your applications menu or run `~/.local/bin/link-controller`.
+4. Choose **Start preview**. Try **1920 × 1080 at 30 fps** first. Use **Stop preview** to release the stream for your meeting app.
+
+<details>
+<summary><strong>What gets installed?</strong></summary>
+
+The [installer](install.sh) checks dependencies. If any are missing, it uses your distribution’s package manager and may request `sudo` for that step. Review the proposed changes before accepting. The app itself runs as your desktop user.
+
+The build fetches a [pinned Insta360 SDK revision](https://github.com/Insta360Develop/Link-SDK/tree/2dd2c78186b0335a530042ae49accbef249d6a95), verifies the [library and header checksums](scripts/sdk.sha256), then compiles the helper locally. The SDK contains a prebuilt third-party library.
+
+The app is copied to `${XDG_DATA_HOME:-$HOME/.local/share}/link-controller-linux`. The installer also creates a desktop entry and a launcher in `~/.local/bin`. You can delete the extracted folder after installation.
+
+</details>
+
+<details>
+<summary><strong>Update or uninstall</strong></summary>
+
+Close the app, download a fresh copy, and rerun `bash install.sh` to update. To remove the installed app and its launchers, run the following command as the same desktop user.
+
+```bash
+~/.local/bin/link-controller --uninstall
+```
+
+Uninstall keeps your preferences, presets and shared system packages. It does not reset the camera.
+
+</details>
+
+## App tour
+
+| Mode | When to use it | How to get started |
+| --- | --- | --- |
+| **Standard** | Set up a fixed shot. | Tap an arrow to nudge the camera or hold to move. Adjust speed from 1 to 10. The center button returns the gimbal to zero. |
+| **AI Tracking** | Follow one speaker or keep a group in frame. | Choose **One person** or **Group** under **View → Subject**. Change subjects during tracking to switch immediately. |
+| **DeskView** | Show a sketch, document or demonstration. | The lens tilts down. Switch directly back to **Standard** in the same session to restore pan, tilt and zoom. |
+| **Whiteboard** | Share a board during a presentation. | Point the camera at the board, select **Whiteboard**, then check the framing in preview. |
+
+**Save a view** with any of the three **+** buttons. Click a saved view to recall it, or right-click to replace or clear it. Manual gimbal speed and AI tracking speed are independent.
+
+<table>
+<tr>
+<th width="33%">Image</th>
+<th width="34%">Audio</th>
+<th width="33%">Device</th>
+</tr>
+<tr>
+<td valign="top"><img src="docs/screenshots/image.png" alt="Image panel with exposure, HDR, white balance and color adjustments"></td>
+<td valign="top"><img src="audio-preview.png" alt="Audio panel showing Standard, Wide, Focus and Original microphone pickup zones"></td>
+<td valign="top"><img src="docs/screenshots/device.png" alt="Device panel with palm, L and V gestures, mirroring and portrait orientation"></td>
+</tr>
+<tr>
+<td valign="top">Turn off automatic adjustment to set focus, exposure or white balance manually.</td>
+<td valign="top">Use Wide for a group or Focus for a nearby speaker. Select the camera microphone in your calling app.</td>
+<td valign="top">Enable gestures, flip the image, switch to portrait or adjust horizontal correction.</td>
+</tr>
+</table>
+
+<sub>These screenshots show the app with simulated camera settings. The pickup diagrams illustrate approximate coverage.</sub>
+
+## Compatibility
+
+The app targets the **Insta360 Link 2 Pro** (USB ID `2e1a:4c06`). Other Link models, multiple simultaneous cameras, ARM and musl-based systems are unsupported. The app does not provide filters, virtual camera output or firmware updates.
+
+| Distribution | Installer | Verification |
+| --- | --- | --- |
+| Ubuntu 26.04 | APT | Desktop and Link 2 Pro hardware testing |
+| Ubuntu 24.04 | APT | Container build, install and tests |
+| Debian 12 | APT | Container build, install and tests |
+| Fedora 44 | DNF | Container build, install and tests |
+| Arch Linux | Pacman | Container build, install and tests |
+
+The [Linux workflow](.github/workflows/linux.yml) runs offscreen without a webcam. Camera firmware, USB bandwidth, desktop sessions and distribution packages can affect availability and behavior.
+
+<details>
+<summary><strong>Other distributions and manual dependencies</strong></summary>
+
+Use Bash, Git, CA certificates, GNU Make, a C++17 compiler (`g++`), Python 3.10+ at `/usr/bin/python3`, PyQt6, Qt SVG/JPEG and desktop platform plugins, and FFmpeg with V4L2 input. Install these first, then run `bash install.sh --no-deps`.
+
+See the [package recipes](scripts/dependencies.sh). On Ubuntu, check that Universe is enabled if PyQt6 is unavailable. On Arch, update the system first. On Fedora, the installer uses `ffmpeg-free` if FFmpeg is missing.
+
+</details>
+
+## Privacy and camera access
+
+- **Preview starts off.** The app uses a local FFmpeg pipe to display video. Its preview code does not save frames or send them to a server. Presets and gimbal speed are stored locally in your user settings.
+- **Stopping preview releases this app’s stream.** Other apps may still have access to the camera or microphone. The **Privacy** button sends a command to the device. **Wake & start preview** can move the gimbal and open the stream.
+- **Check your shot before going live.** Moving the camera or switching to DeskView can reveal people, screens or documents. Check the preview and audio input in the app that is broadcasting. Do not rely on a software indicator alone for confidentiality. Disconnect the camera when you need to prevent capture.
+
+## Troubleshooting
+
+Run this check to load Qt and the SDK helper and check FFmpeg’s V4L2 support without opening the camera.
+
+```bash
+~/.local/bin/link-controller --check
+```
+
+| Problem | Try this |
+| --- | --- |
+| Camera missing | Check the USB data cable and desktop camera permissions. Your user needs read/write access to the capture node. Do not run the GUI as root. |
+| Preview unavailable | Close other camera apps and try 1080p at 30 fps. The selected format needs MJPEG support and enough USB bandwidth. |
+| Camera points down | Select **Wake & start preview** if parked. The camera may park automatically when idle. |
+| Settings look stale | Refresh after using another controller. Disable automatic controls to unlock manual adjustments. |
+
+**Found a bug?** Open an issue with your distribution, desktop session, app revision, reproduction steps and what you expected. Remove usernames, private paths, serial numbers, meeting details and identifiable images. For sensitive reports, follow [SECURITY.md](SECURITY.md).
+
+## Development
+
+The Python and Qt interface calls a separate C++ helper for SDK operations. With the dependencies installed, run `make`, then `./link-controller`. Use `make test` for offscreen tests with synthetic video.
+
+<details>
+<summary><strong>Test a clean installation in Docker</strong></summary>
+
+```bash
+docker build --output=type=cacheonly -f scripts/Dockerfile --build-arg BASE=debian:bookworm-slim .
+```
+
+This exercises installation, the startup check, upgrade, removal and automated tests. If the pinned SDK changes, move an older `sdk/` directory aside before rebuilding.
+
+</details>
+
+## License and disclaimer
+
+The application code is free software under the [GNU General Public License, version 3 or later](LICENSE). You may use, modify and redistribute it under those terms. The separately downloaded [Insta360 Link SDK](https://github.com/Insta360Develop/Link-SDK) is governed by its own terms. This repository does not distribute the SDK or grant rights to it.
+
+**Use this software at your own risk.** It is provided as is, without warranty to the extent permitted by applicable law. Bugs may cause unexpected camera movement, incorrect settings, interrupted calls or unintended exposure of video or audio. Compatibility, continued maintenance and support are not guaranteed. See sections 15–17 of the [license](LICENSE) for warranty and liability terms, including applicable exceptions.
+
+Insta360 and its product names and trademarks belong to their respective owners. They are used here to identify compatible hardware. This project has no affiliation with Insta360.
+
+[Official SDK guide](https://insta360develop.github.io/Insta360-Developer_Docs/en/link/uvc/guide/) · [Official camera documentation](https://onlinemanual.insta360.com/link2pro/en-us/tutorial/advanced-use/deskview-mode) · [Back to top](#link-controller-for-linux)

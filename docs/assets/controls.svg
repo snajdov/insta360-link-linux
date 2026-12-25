@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="158" height="42" viewBox="0 0 158 42">
+  <rect x=".5" y=".5" width="157" height="41" rx="9" fill="#242529" stroke="#484a51"/>
+  <path d="M17 15h16m-16 6h16m-16 6h16" stroke="#ffd132" stroke-width="2" stroke-linecap="round"/>
+  <g fill="#242529" stroke="#ffd132" stroke-width="2"><circle cx="22" cy="15" r="2"/><circle cx="29" cy="21" r="2"/><circle cx="23" cy="27" r="2"/></g>
+  <text x="95" y="26" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="700" font-size="14" fill="#f5f5f6">App tour</text>
+</svg>
