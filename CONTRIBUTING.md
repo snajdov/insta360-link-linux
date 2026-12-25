@@ -51,3 +51,18 @@ docker build --output=type=cacheonly -f tests/Dockerfile --build-arg BASE=debian
 - State which checks you ran. Distinguish simulated tests from tests with a physical Link 2 Pro.
 - For gimbal changes, verify that release, focus loss and closing the app stop movement. Test away from active calls.
 - Review staged files with `git diff --cached --stat` and `git diff --cached`. Keep credentials, personal paths, real camera frames, logs and vendor binaries out of commits.
+
+## Publish a release
+
+Push one new stable version tag in the form `vMAJOR.MINOR.PATCH` on the commit you want to release. Use a commit that includes the release workflow. For example, after updating your local `main` and reviewing the changes since the last release, replace the example version below with the next version.
+
+```bash
+git tag -a v1.0.2 -m "Link Controller for Linux v1.0.2"
+git push origin refs/tags/v1.0.2
+```
+
+The [Linux workflow](.github/workflows/linux.yml) tests the tagged commit on Debian, Ubuntu, Fedora and Arch Linux. Once all four jobs pass, it publishes the source ZIP, a SHA-256 checksum, installation instructions and a list of non-merge commit subjects since the previous stable tag. Write commit subjects with release readers in mind. The ZIP contains only tracked files from the tagged commit. The SDK is downloaded during installation.
+
+Branch pushes, pull requests, manual runs and prerelease tags such as `v1.0.2-rc.1` cannot publish. For a transient failure, rerun the failed jobs on the original tag push. For a code fix, push a new version tag after committing the fix.
+
+To preview the ZIP, checksum and notes locally, check out the tagged commit with full history and run `bash scripts/package-release.sh v1.0.2` with the matching version. The files go to `dist/`. This command does not publish anything.

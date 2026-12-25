@@ -16,3 +16,41 @@ jobs:
           persist-credentials: false
       - name: Build, install, test, upgrade and uninstall
         run: docker build --output=type=cacheonly --progress=plain -f tests/Dockerfile --build-arg BASE="${{ matrix.base }}" .
+
+  release:
+    needs: install
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Identify stable version tags
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "stable=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.version.outputs.stable == 'true'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Package the tested commit and prepare release notes
+        if: steps.version.outputs.stable == 'true'
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash scripts/package-release.sh "$GITHUB_REF_NAME"
+      - name: Publish the ZIP and checksum
+        if: steps.version.outputs.stable == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          # Refuse to publish if the tag changed while the tests ran.
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          zip="dist/link-controller-linux-$tag.zip"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Link Controller for Linux $tag" --notes-file "dist/$tag.md" \
+            "$zip" "$zip.sha256"
