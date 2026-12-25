@@ -11,7 +11,7 @@ jobs:
       matrix:
         base: ['debian:bookworm-slim', 'ubuntu:24.04', 'fedora:44', 'archlinux:base']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 supports SHA-256 repositories
         with:
           persist-credentials: false
       - name: Build, install, test, upgrade and uninstall
