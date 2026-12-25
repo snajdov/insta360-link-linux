@@ -31,9 +31,6 @@ Adjust your framing, image and microphone before a call or while another app use
 
 You need **one [supported Insta360 Link webcam](#compatibility)**, an **x86-64 Linux desktop** with glibc, and an internet connection for the initial download.
 
-> [!NOTE]
-> Releases up to and including v1.0.2 only detect the Link 2 Pro. For the other four models, use a newer release or [download the main branch ZIP](https://github.com/snajdov/insta360-link-linux/archive/refs/heads/main.zip), extract it and continue with step 2.
-
 1. Open the [latest release](https://github.com/snajdov/insta360-link-linux/releases/latest). Under **Assets**, download the versioned `link-controller-linux-vX.Y.Z.zip` file and extract it.
 2. Open a terminal in the folder containing `install.sh` and run this command as your regular desktop user.
 
