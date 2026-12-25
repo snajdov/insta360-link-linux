@@ -54,6 +54,29 @@ def owned():
     return APP.is_dir() and not APP.is_symlink() and (APP/MARKER).is_file()
 
 
+def refresh_icons():
+    """Refresh user icons without requiring desktop utilities on headless systems."""
+    def run(tool, *args):
+        if shutil.which(tool):
+            try:
+                subprocess.run([tool, *args], check=True, timeout=15)
+            except (OSError, subprocess.SubprocessError) as error:
+                print(f'Could not refresh icons with {tool}: {error}', file=sys.stderr)
+
+    if THEME.is_dir():
+        # Theme loaders watch this directory even when only a symlink target changed.
+        os.utime(THEME, None)
+        run('gtk-update-icon-cache', '-f', '-t', str(THEME))
+
+    version = os.environ.get('KDE_SESSION_VERSION')
+    if version in ('5', '6') and os.environ.get('DBUS_SESSION_BUS_ADDRESS'):
+        run(f'kbuildsycoca{version}', '--noincremental')
+        # Plasma caches rendered icons separately for each KIconLoader group.
+        for group in range(6):
+            run('dbus-send', '--session', '--type=signal', '/KIconLoader',
+                'org.kde.KIconLoader.iconChanged', f'int32:{group}')
+
+
 def uninstall():
     if not owned():
         raise SystemExit('No managed installation found for this user.')
@@ -61,13 +84,13 @@ def uninstall():
         BIN.unlink()
     if ICON.is_symlink() and ICON.readlink()==APP/ICON_RESOURCE:
         ICON.unlink()
-        os.utime(THEME, None)
     # Allow uninstalling the original absolute-path launcher before upgrading.
     legacy = str(APP/'resources/icons/link.svg').replace('\\','\\\\')
     entries = (desktop_entry(), desktop_entry().replace(f'Icon={ICON.stem}', f'Icon={legacy}'))
     if DESKTOP.is_file() and DESKTOP.read_text() in entries:
         DESKTOP.unlink()
     shutil.rmtree(APP)
+    refresh_icons()
     print('Removed Link Controller. Your preferences and camera presets were kept.')
 
 
@@ -107,9 +130,8 @@ def install():
         BIN.symlink_to(APP/'link-controller')
     if not ICON.is_symlink():
         ICON.symlink_to(APP/ICON_RESOURCE)
-    # Icon theme loaders watch the top-level directory for changes.
-    os.utime(THEME, None)
     DESKTOP.write_text(desktop_entry())
+    refresh_icons()
     print(f'Installed. Open Link Controller for Linux from your application menu or run\n  "{BIN}"')
 
 
