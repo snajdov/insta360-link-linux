@@ -11,7 +11,9 @@ bash install.sh --no-deps
 bin="$HOME/.local/bin/link-controller"
 desktop="${XDG_DATA_HOME:-$HOME/.local/share}/applications/link-controller-linux.desktop"
 test -f "$desktop"
-test -f "$(sed -n 's/^Icon=//p' "$desktop")"
+grep -Fxq 'Icon=io.github.snajdov.LinkController' "$desktop"
+icon="$XDG_DATA_HOME/icons/hicolor/scalable/apps/io.github.snajdov.LinkController.svg"
+cmp resources/icons/io.github.snajdov.LinkController.svg "$icon"
 test -x "$XDG_DATA_HOME/link-controller-linux/build/link-sdk"
 if command -v desktop-file-validate >/dev/null; then desktop-file-validate "$desktop"; fi
 (cd / && "$bin" --check)
@@ -19,3 +21,5 @@ bash install.sh --no-deps
 "$bin" --uninstall
 test ! -e "$desktop"
 test ! -L "$bin"
+test ! -L "$icon"
+test ! -e "$icon"

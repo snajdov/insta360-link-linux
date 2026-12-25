@@ -20,7 +20,7 @@ class Controller(QWidget):
     def __init__(self, *, discover=True):
         super().__init__()
         self.setWindowTitle('Link Controller for Linux')
-        self.setWindowIcon(QIcon('linkicons:link.svg'))
+        self.setWindowIcon(QIcon('linkicons:io.github.snajdov.LinkController.svg'))
         self.setObjectName('root')
         self.resize(1240,790)
         self.setMinimumSize(980,640)
@@ -43,7 +43,7 @@ class Controller(QWidget):
         self.bar,row=box(name='bar',gap=14)
         row.setContentsMargins(24,15,24,15)
         logo=label('')
-        logo.setPixmap(QPixmap('linkicons:link.svg').scaledToWidth(34,Qt.TransformationMode.SmoothTransformation))
+        logo.setPixmap(QPixmap('linkicons:io.github.snajdov.LinkController.svg').scaledToWidth(34,Qt.TransformationMode.SmoothTransformation))
         row.addWidget(logo)
         row.addWidget(label('Link Controller','brand'))
         row.addSpacing(14)

@@ -13,12 +13,16 @@ DATA = Path(os.environ.get('XDG_DATA_HOME') or Path.home()/'.local/share')
 APP = DATA/'link-controller-linux'
 BIN = Path.home()/'.local/bin/link-controller'
 DESKTOP = DATA/'applications/link-controller-linux.desktop'
+THEME = DATA/'icons/hicolor'
+# Avoid KDE falling back to the generic 'link' icon at a hyphen.
+ICON = THEME/'scalable/apps/io.github.snajdov.LinkController.svg'
+ICON_RESOURCE = f'resources/icons/{ICON.name}'
 MARKER = '.link-controller-install'
 # Explicit manifest keeps user files and Python caches out of the install.
 FILES = (
     'link-controller', 'LICENSE', 'scripts/install.py',
     'build/link-sdk', 'sdk/UVCCamera_Linux/bin/libUVCCamera.so',
-    'resources/style.qss', 'resources/icons/link.svg',
+    'resources/style.qss', ICON_RESOURCE,
     'resources/icons/down.svg', 'resources/icons/camera.svg',
     'src/link_controller/__init__.py', 'src/link_controller/__main__.py',
     'src/link_controller/paths.py', 'src/link_controller/controller.py',
@@ -32,13 +36,12 @@ def desktop_entry():
     for char in ('\\', '"', '`', '$'):
         executable = executable.replace(char, '\\'+char)
     executable = executable.replace('\\', '\\\\').replace('%','%%')
-    icon = str(APP/'resources/icons/link.svg').replace('\\','\\\\')
     return f"""[Desktop Entry]
 Type=Application
 Name=Link Controller for Linux
 Comment=Control an Insta360 Link 2 Pro
 Exec="{executable}"
-Icon={icon}
+Icon={ICON.stem}
 Terminal=false
 StartupNotify=false
 StartupWMClass=link-controller-linux
@@ -56,7 +59,13 @@ def uninstall():
         raise SystemExit('No managed installation found for this user.')
     if BIN.is_symlink() and BIN.readlink()==APP/'link-controller':
         BIN.unlink()
-    if DESKTOP.is_file() and DESKTOP.read_text()==desktop_entry():
+    if ICON.is_symlink() and ICON.readlink()==APP/ICON_RESOURCE:
+        ICON.unlink()
+        os.utime(THEME, None)
+    # Allow uninstalling the original absolute-path launcher before upgrading.
+    legacy = str(APP/'resources/icons/link.svg').replace('\\','\\\\')
+    entries = (desktop_entry(), desktop_entry().replace(f'Icon={ICON.stem}', f'Icon={legacy}'))
+    if DESKTOP.is_file() and DESKTOP.read_text() in entries:
         DESKTOP.unlink()
     shutil.rmtree(APP)
     print('Removed Link Controller. Your preferences and camera presets were kept.')
@@ -71,7 +80,10 @@ def install():
     if DESKTOP.is_symlink() or (DESKTOP.exists() and
             'Name=Link Controller for Linux\n' not in DESKTOP.read_text()):
         raise SystemExit(f'Unrecognized launcher at {DESKTOP}')
-    for directory in (DATA, BIN.parent, DESKTOP.parent):
+    if (ICON.is_symlink() or ICON.exists()) and not (
+            ICON.is_symlink() and ICON.readlink()==APP/ICON_RESOURCE):
+        raise SystemExit(f'Unrecognized application icon at {ICON}')
+    for directory in (DATA, BIN.parent, DESKTOP.parent, ICON.parent):
         directory.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=DATA) as work:
         staged = Path(work)/'app'
@@ -93,6 +105,10 @@ def install():
             raise
     if not BIN.is_symlink():
         BIN.symlink_to(APP/'link-controller')
+    if not ICON.is_symlink():
+        ICON.symlink_to(APP/ICON_RESOURCE)
+    # Icon theme loaders watch the top-level directory for changes.
+    os.utime(THEME, None)
     DESKTOP.write_text(desktop_entry())
     print(f'Installed. Open Link Controller for Linux from your application menu or run\n  "{BIN}"')
 

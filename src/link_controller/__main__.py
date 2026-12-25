@@ -18,7 +18,7 @@ def configure_application(app):
     app.setDesktopFileName("link-controller-linux")
     app.setApplicationDisplayName("Link Controller for Linux")
     QDir.setSearchPaths("linkicons", [str(ICONS)])
-    app.setWindowIcon(QIcon("linkicons:link.svg"))
+    app.setWindowIcon(QIcon("linkicons:io.github.snajdov.LinkController.svg"))
     app.setStyle("Fusion")
     app.setStyleSheet((RESOURCES / "style.qss").read_text(encoding="utf-8"))
 
@@ -38,7 +38,7 @@ def main():
     configure_application(app)
     window = Controller(discover=not check)
     if check:
-        for name in ("link.svg", "camera.svg", "down.svg"):
+        for name in ("io.github.snajdov.LinkController.svg", "camera.svg", "down.svg"):
             if QPixmap(f"linkicons:{name}").isNull():
                 raise SystemExit(f"Cannot load {name}. Check the Qt SVG plugin.")
         window.grab()

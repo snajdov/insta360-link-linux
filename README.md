@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="resources/icons/link.svg" width="88" alt="Link Controller camera icon">
+<img src="resources/icons/io.github.snajdov.LinkController.svg" width="88" alt="Link Controller camera icon">
 
 # Link Controller for Linux
 
@@ -46,7 +46,7 @@ The [installer](install.sh) checks dependencies. If any are missing, it uses you
 
 The build fetches a [pinned Insta360 SDK revision](https://github.com/Insta360Develop/Link-SDK/tree/2dd2c78186b0335a530042ae49accbef249d6a95), verifies the [library and header checksums](scripts/sdk.sha256), then compiles the helper locally. The SDK contains a prebuilt third-party library.
 
-The app is copied to `${XDG_DATA_HOME:-$HOME/.local/share}/link-controller-linux`. The installer also creates a desktop entry and a launcher in `~/.local/bin`. You can delete the extracted folder after installation.
+The app is copied to `${XDG_DATA_HOME:-$HOME/.local/share}/link-controller-linux`. The installer also creates a desktop entry, an icon in the user’s hicolor theme, and a launcher in `~/.local/bin`. You can delete the extracted folder after installation.
 
 </details>
 
