@@ -12,7 +12,7 @@
 
 A free, open-source desktop app for Linux. Adjust the camera before a call or while another app uses it, where the driver allows.
 
-<a href="https://github.com/snajdov/insta360-link-linux/releases/latest"><img src="docs/assets/install.svg" height="48" alt="Download latest release"></a> &nbsp; <a href="#app-tour"><img src="docs/assets/controls.svg" height="48" alt="App tour"></a>
+<a href="https://github.com/snajdov/insta360-link-linux/releases/latest"><img src="docs/assets/install.svg" height="48" alt="Download"></a> &nbsp; <a href="#app-tour"><img src="docs/assets/controls.svg" height="48" alt="App tour"></a>
 
 [Installation](#install) · [Compatibility](#compatibility) · [Privacy](#privacy-and-camera-access) · [Troubleshooting](#troubleshooting) · [Development](#development) · [License](#license-and-disclaimer)
 
