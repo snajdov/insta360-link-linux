@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="link.svg" width="88" alt="Link Controller camera icon">
+<img src="resources/icons/link.svg" width="88" alt="Link Controller camera icon">
 
 # Link Controller for Linux
 
@@ -18,7 +18,7 @@ A free, open-source desktop app for Linux. Adjust the camera before a call or wh
 > **Unofficial community project.** This is not an official Insta360 application. The project is independent and is not affiliated with, sponsored by, endorsed by, or supported by Insta360. It is **free to use**. Bugs and errors may occur. **Use it at your own risk.** See [license and disclaimer](#license-and-disclaimer).
 
 <p align="center">
-  <img src="preview.png" width="1000" alt="Link Controller on Linux with preview off, gimbal arrows, speed, zoom, three position presets and four camera modes">
+  <img src="docs/screenshots/preview.png" width="1000" alt="Link Controller on Linux with preview off, gimbal arrows, speed, zoom, three position presets and four camera modes">
 </p>
 
 ## Install
@@ -78,7 +78,7 @@ Uninstall keeps your preferences, presets and shared system packages. It does no
 </tr>
 <tr>
 <td valign="top"><img src="docs/screenshots/image.png" alt="Image panel with exposure, HDR, white balance and color adjustments"></td>
-<td valign="top"><img src="audio-preview.png" alt="Audio panel showing Standard, Wide, Focus and Original microphone pickup zones"></td>
+<td valign="top"><img src="docs/screenshots/audio.png" alt="Audio panel showing Standard, Wide, Focus and Original microphone pickup zones"></td>
 <td valign="top"><img src="docs/screenshots/device.png" alt="Device panel with palm, L and V gestures, mirroring and portrait orientation"></td>
 </tr>
 <tr>
@@ -138,18 +138,9 @@ Run this check to load Qt and the SDK helper and check FFmpeg’s V4L2 support w
 
 ## Development
 
-The Python and Qt interface calls a separate C++ helper for SDK operations. With the dependencies installed, run `make`, then `./link-controller`. Use `make test` for offscreen tests with synthetic video.
+With dependencies installed, run `make` and launch the checkout with `./link-controller`. Run `make test` for offscreen tests with simulated camera data and synthetic video. No webcam is required.
 
-<details>
-<summary><strong>Test a clean installation in Docker</strong></summary>
-
-```bash
-docker build --output=type=cacheonly -f scripts/Dockerfile --build-arg BASE=debian:bookworm-slim .
-```
-
-This exercises installation, the startup check, upgrade, removal and automated tests. If the pinned SDK changes, move an older `sdk/` directory aside before rebuilding.
-
-</details>
+See [Contributing](CONTRIBUTING.md) for the project layout, clean installation tests, SDK updates and pull request guidance.
 
 ## License and disclaimer
 

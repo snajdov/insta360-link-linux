@@ -15,4 +15,4 @@ jobs:
         with:
           persist-credentials: false
       - name: Build, install, test, upgrade and uninstall
-        run: docker build --output=type=cacheonly --progress=plain -f scripts/Dockerfile --build-arg BASE="${{ matrix.base }}" .
+        run: docker build --output=type=cacheonly --progress=plain -f tests/Dockerfile --build-arg BASE="${{ matrix.base }}" .

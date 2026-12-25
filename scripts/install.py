@@ -14,9 +14,16 @@ APP = DATA/'link-controller-linux'
 BIN = Path.home()/'.local/bin/link-controller'
 DESKTOP = DATA/'applications/link-controller-linux.desktop'
 MARKER = '.link-controller-install'
-FILES = ('controller.py', 'widgets.py', 'transport.py', 'style.qss', 'camera.svg',
-         'down.svg', 'link.svg', 'link-controller', 'link-sdk', 'README.md', 'LICENSE',
-         'scripts/install.py', 'sdk/UVCCamera_Linux/bin/libUVCCamera.so')
+# Explicit manifest keeps user files and Python caches out of the install.
+FILES = (
+    'link-controller', 'LICENSE', 'scripts/install.py',
+    'build/link-sdk', 'sdk/UVCCamera_Linux/bin/libUVCCamera.so',
+    'resources/style.qss', 'resources/icons/link.svg',
+    'resources/icons/down.svg', 'resources/icons/camera.svg',
+    'src/link_controller/__init__.py', 'src/link_controller/__main__.py',
+    'src/link_controller/paths.py', 'src/link_controller/controller.py',
+    'src/link_controller/transport.py', 'src/link_controller/widgets.py',
+)
 
 
 def desktop_entry():
@@ -25,7 +32,7 @@ def desktop_entry():
     for char in ('\\', '"', '`', '$'):
         executable = executable.replace(char, '\\'+char)
     executable = executable.replace('\\', '\\\\').replace('%','%%')
-    icon = str(APP/'link.svg').replace('\\','\\\\')
+    icon = str(APP/'resources/icons/link.svg').replace('\\','\\\\')
     return f"""[Desktop Entry]
 Type=Application
 Name=Link Controller for Linux

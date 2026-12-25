@@ -8,4 +8,4 @@ USER tester
 WORKDIR /home/tester
 COPY --chown=tester:tester [".", "/home/tester/Link Controller/"]
 WORKDIR /home/tester/Link Controller
-RUN scripts/smoke.sh && make test
+RUN tests/smoke.sh && make test

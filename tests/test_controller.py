@@ -5,8 +5,9 @@ from PyQt6.QtCore import QSettings
 from unittest.mock import patch
 from PyQt6.QtCore import QEventLoop, QTimer
 from PyQt6.QtWidgets import QApplication
-from controller import Controller, configure_application
-from transport import Camera, Video, ROOT, settings
+from link_controller.__main__ import configure_application
+from link_controller.controller import Controller
+from link_controller.transport import Camera, Video, settings
 
 REPORT = b"""
 vendor log
@@ -30,8 +31,7 @@ vendor log
 @ready 1
 """
 app=QApplication([])
-app.setStyle('Fusion')
-app.setStyleSheet((ROOT/'style.qss').read_text())
+configure_application(app)
 
 class Tests(unittest.TestCase):
     def setUp(self):
@@ -41,7 +41,7 @@ class Tests(unittest.TestCase):
         directory=TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         prefs=QSettings(directory.name+'/test.ini',QSettings.Format.IniFormat)
-        settings_patch=patch('controller.QSettings',return_value=prefs)
+        settings_patch=patch('link_controller.controller.QSettings',return_value=prefs)
         settings_patch.start()
         self.addCleanup(settings_patch.stop)
         self.win=Controller()

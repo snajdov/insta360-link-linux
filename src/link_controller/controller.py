@@ -1,14 +1,12 @@
-#!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 from pathlib import Path
 import os
-import sys
 from PyQt6.QtCore import Qt, QSettings, QTimer, QEvent
 from PyQt6.QtGui import QIcon, QPixmap, QShortcut, QKeySequence
-from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QComboBox,
+from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QComboBox,
     QSlider, QScrollArea, QStackedWidget, QButtonGroup, QMenu, QGridLayout)
-from transport import Camera, Video, ROOT
-from widgets import PickupCard, PICKUP_MODES, icon, Pad, Preview, Switch, CENTER, box, button, label, divider
+from .transport import Camera, Video
+from .widgets import PickupCard, PICKUP_MODES, icon, Pad, Preview, Switch, CENTER, box, button, label, divider
 
 # Link SDK VideoMode values. The same AI Tracking button owns both modes.
 SINGLE_TRACKING = 1
@@ -22,7 +20,7 @@ class Controller(QWidget):
     def __init__(self, *, discover=True):
         super().__init__()
         self.setWindowTitle('Link Controller for Linux')
-        self.setWindowIcon(QIcon('link.svg'))
+        self.setWindowIcon(QIcon('linkicons:link.svg'))
         self.setObjectName('root')
         self.resize(1240,790)
         self.setMinimumSize(980,640)
@@ -45,7 +43,7 @@ class Controller(QWidget):
         self.bar,row=box(name='bar',gap=14)
         row.setContentsMargins(24,15,24,15)
         logo=label('')
-        logo.setPixmap(QPixmap('link.svg').scaledToWidth(34,Qt.TransformationMode.SmoothTransformation))
+        logo.setPixmap(QPixmap('linkicons:link.svg').scaledToWidth(34,Qt.TransformationMode.SmoothTransformation))
         row.addWidget(logo)
         row.addWidget(label('Link Controller','brand'))
         row.addSpacing(14)
@@ -76,7 +74,7 @@ class Controller(QWidget):
         self.empty,center=box(True,gap=10)
         stack.addWidget(self.empty,0,CENTER)
         illustration=label('')
-        illustration.setPixmap(QPixmap('camera.svg').scaledToWidth(190,Qt.TransformationMode.SmoothTransformation))
+        illustration.setPixmap(QPixmap('linkicons:camera.svg').scaledToWidth(190,Qt.TransformationMode.SmoothTransformation))
         center.addWidget(illustration,0,CENTER)
         self.heading=label('','title')
         self.detail=label('','muted')
@@ -633,36 +631,3 @@ class Controller(QWidget):
         self.camera.process.kill()
         self.camera.process.waitForFinished(1000)
         event.accept()
-
-def configure_application(app):
-    # Match Plasma's launcher before Qt creates the first native window.
-    app.setApplicationName('link-controller-linux')
-    app.setDesktopFileName('link-controller-linux')
-    app.setApplicationDisplayName('Link Controller for Linux')
-    app.setWindowIcon(QIcon(str(ROOT/'link.svg')))
-
-
-if __name__=='__main__':
-    os.chdir(ROOT)
-    check=sys.argv[1:]==['--check']
-    if check:
-        import subprocess
-        os.environ['QT_QPA_PLATFORM']='offscreen'
-        subprocess.run(['./link-sdk','--check'],check=True)
-        devices=subprocess.check_output(['ffmpeg','-hide_banner','-devices'],stderr=subprocess.STDOUT)
-        if b'v4l2' not in devices:
-            raise SystemExit('FFmpeg requires Video4Linux2 input support.')
-    app=QApplication(sys.argv)
-    configure_application(app)
-    app.setStyle('Fusion')
-    app.setStyleSheet((ROOT/'style.qss').read_text())
-    win=Controller(discover=not check)
-    if check:
-        if QPixmap('link.svg').isNull() or QPixmap('camera.svg').isNull():
-            raise SystemExit('Cannot load SVG images. Check the Qt SVG plugin.')
-        win.grab()
-        win.close()
-        print('Link Controller checks passed (Qt, SDK, FFmpeg/V4L2).')
-        sys.exit(0)
-    win.show()
-    sys.exit(app.exec())

@@ -1,5 +1,6 @@
 sdk/
-link-sdk
+/build/
+/link-sdk
 __pycache__/
 *.log
 .sdk-build.*/
@@ -82,7 +83,7 @@ captures/
 *.webp
 *.gif
 *.png
-!/preview.png
-!/audio-preview.png
+!/docs/screenshots/preview.png
+!/docs/screenshots/audio.png
 !/docs/screenshots/image.png
 !/docs/screenshots/device.png

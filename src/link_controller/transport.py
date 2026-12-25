@@ -3,7 +3,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QProcess, QTimer, pyqtSignal
 from PyQt6.QtGui import QImage
 
-ROOT = Path(__file__).resolve().parent
+from .paths import SDK_HELPER
 
 def records(data):
     for line in data.decode(errors='replace').splitlines():
@@ -51,7 +51,7 @@ class Camera(QObject):
             self.active = None
             self.heartbeat.stop()
             self.timeout.stop()
-            self.error.emit('SDK helper unavailable. Run make in the project folder.')
+            self.error.emit('SDK helper unavailable. Reinstall the app or run make in the project folder.')
 
     def read_after_motion(self):
         if self.path and not self.active:
@@ -90,7 +90,7 @@ class Camera(QObject):
             self.heartbeat.start()
         else:
             self.timeout.start(8000)
-        self.process.start(str(ROOT/'link-sdk'),cmd)
+        self.process.start(str(SDK_HELPER),cmd)
 
     def finished(self,code,status):
         self.timeout.stop()
