@@ -582,7 +582,7 @@ class Controller(QWidget):
         if not self.state: return
         if self.waking: return
         if ('privacy' in data and data['privacy'][0]!=self.value('privacy')
-                or data.get('mode',self.state.get('mode')) != self.state.get('mode')):
+                or ('mode' in data and data['mode'] != [255] and data['mode'] != self.state.get('mode'))):
             self.camera.request('read')
             return
         if 'pt' in data: self.state['pt']=data['pt']

@@ -5,6 +5,12 @@ from PyQt6.QtGui import QImage
 
 from .paths import SDK_HELPER
 
+MODE_ERRORS = {
+    7: 'Camera is parked. Start preview before enabling AI Tracking.',
+    8: 'AI Tracking was not confirmed. Start a video stream and try again.',
+    9: 'Standard mode was not confirmed. Check the preview and try again.',
+}
+
 def records(data):
     for line in data.decode(errors='replace').splitlines():
         if line.startswith('@'):
@@ -98,7 +104,12 @@ class Camera(QObject):
         data = bytes(self.process.readAllStandardOutput())
         self.process.readAllStandardError()
         key,self.active = self.active,None
-        if code or status==QProcess.ExitStatus.CrashExit:
+        if key=='mode' and status==QProcess.ExitStatus.NormalExit and code in MODE_ERRORS:
+            # Keep newer requests (especially Privacy) queued during confirmation.
+            if 'mode' not in self.pending and 'privacy' not in self.pending:
+                self.error.emit(MODE_ERRORS[code])
+            self.request('read')
+        elif code or status==QProcess.ExitStatus.CrashExit:
             self.pending.clear()
             if key in ('scan','read') or code==3:
                 self.path=''

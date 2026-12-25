@@ -129,6 +129,43 @@ class Tests(unittest.TestCase):
         self.assertEqual(w.pickups.checkedId(),-1)
         self.assertFalse(w.pickups.button(0).isEnabled())
 
+    def test_transient_tracking_position_preserves_subject(self):
+        w=self.win
+        for mode in (1,7):
+            w.sync(dict(settings(REPORT),mode=[mode]))
+            self.send.reset_mock()
+            w.position({'mode':[255]})
+            self.send.assert_not_called()
+            self.assertTrue(w.modebuttons[1].isChecked())
+            w.position({'mode':[0]})
+            self.send.assert_called_once_with('read')
+
+    def finish_mode_error(self,code):
+        from PyQt6.QtCore import QProcess
+        camera=self.win.camera
+        camera.active='mode'
+        with (patch.object(camera.process,'readAllStandardOutput',return_value=b''),
+              patch.object(camera.process,'readAllStandardError')):
+            camera.finished(code,QProcess.ExitStatus.NormalExit)
+
+    def test_tracking_unconfirmed_refreshes_and_explains(self):
+        w=self.win
+        for code,message in [(7,'parked'),(8,'not confirmed')]:
+            w.modebuttons[1].click()
+            self.finish_mode_error(code)
+            self.assertIn(message,w.notice.text())
+            self.send.assert_called_with('read')
+            w.sync(settings(REPORT))
+            self.assertFalse(w.modebuttons[1].isChecked())
+            self.assertIsNone(w.video.process)
+
+    def test_tracking_timeout_preserves_privacy_request(self):
+        camera=self.win.camera
+        camera.pending['privacy']=(1,)
+        with patch.object(camera,'next'):
+            self.finish_mode_error(8)
+        self.assertEqual(camera.pending['privacy'],(1,))
+
     def test_choose_group_before_tracking(self):
         w=self.win
         w.controls['group'].activated.emit(1)

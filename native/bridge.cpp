@@ -189,14 +189,24 @@ int main(int argc, char** argv) try {
                 }
                 return 6;
             }
-            switch (VideoMode(v)) {
-                case VideoMode::Normal:
-                case VideoMode::AutoComposition:
-                case VideoMode::AutoFraming:
-                case VideoMode::Whiteboard:
-                    return !x.SetVideoMode(VideoMode(v),aux);
-                default: return 2;
+            const auto target = VideoMode(v);
+            const bool tracking = target==VideoMode::AutoComposition || target==VideoMode::AutoFraming;
+            if (tracking || target==VideoMode::Normal) {
+                // An idle Link can park without setting its privacy flag. Sending
+                // tracking then can leave the device reporting 0xff until wake.
+                if (tracking && x.GetPanTiltAbsoluteValue(tilt,pan) && tilt <= -80*3600 &&
+                    x.GetVideoMode(mode,aux) && mode==VideoMode::Normal) return 7;
+                if (!x.SetVideoMode(target,{})) return 1;
+                // The write is acknowledged before tracking starts or stops.
+                // Wait for the requested mode, ignoring 0xff and stale modes.
+                for (int i=0; i<30; ++i) {
+                    std::this_thread::sleep_for(100ms);
+                    if (x.GetVideoMode(mode,aux) && mode==target) return 0;
+                }
+                return tracking ? 8 : 9;
             }
+            if (target==VideoMode::Whiteboard) return !x.SetVideoMode(target,aux);
+            return 2;
         }
         if (key.empty() && x.GetVideoMode(mode,aux)) emit("mode",int(mode));
         if (key == "gestures") return !x.EnableAllGesture(v);

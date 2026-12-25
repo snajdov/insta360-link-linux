@@ -136,6 +136,7 @@ Run this check to load Qt and the SDK helper and check FFmpeg’s V4L2 support w
 | Camera missing | Check the USB data cable and desktop camera permissions. Your user needs read/write access to the capture node. Do not run the GUI as root. |
 | Preview unavailable | Close other camera apps and try 1080p at 30 fps. The selected format needs MJPEG support and enough USB bandwidth. |
 | Camera points down | Select **Wake & start preview** if parked. The camera may park automatically when idle. |
+| AI Tracking won't start | Start preview or open the camera in your call, then select **AI Tracking**. Allow up to three seconds for the camera to confirm the mode. |
 | Settings look stale | Refresh after using another controller. Disable automatic controls to unlock manual adjustments. |
 
 **Found a bug?** Open an issue with your distribution, desktop session, app revision, reproduction steps and what you expected. Remove usernames, private paths, serial numbers, meeting details and identifiable images. For sensitive reports, follow [SECURITY.md](SECURITY.md).
