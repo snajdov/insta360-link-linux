@@ -371,13 +371,21 @@ class Tests(unittest.TestCase):
         w=self.win
         loop=QEventLoop()
         errors=[]
-        w.output.live.connect(loop.quit)
+        live=[]
+        w.output.live.connect(lambda:live.append(True))
         w.output.error.connect(errors.append)
         w.video.error.connect(errors.append)
         start=QProcess.start
         with TemporaryDirectory() as work:
             target=Path(work)/'synthetic.yuv'
             target.touch()
+            # FFmpeg can report progress before the first complete frame reaches disk.
+            frame_bytes=320*180*3//2
+            poll=QTimer()
+            def check_output():
+                if errors or (live and target.stat().st_size>=frame_bytes):
+                    loop.quit()
+            poll.timeout.connect(check_output)
             def synthetic(p,exe,args):
                 if args[-1]=='pipe:1':
                     start(p,exe,['-nostdin','-loglevel','error','-re','-f','lavfi',
@@ -389,13 +397,16 @@ class Tests(unittest.TestCase):
             with patch.object(QProcess,'start',synthetic), \
                  patch('link_controller.controller.output_device',return_value=target):
                 w.share.click()
+                poll.start(20)
                 QTimer.singleShot(5000,loop.quit)
                 loop.exec()
+                poll.stop()
                 self.assertEqual(errors,[])
+                self.assertEqual(live,[True])
                 self.assertTrue(w.output.ready)
                 self.assertFalse(w.formats.isEnabled())
                 self.assertIsNotNone(w.preview.frame)
-                self.assertGreaterEqual(target.stat().st_size,320*180*3//2)
+                self.assertGreaterEqual(target.stat().st_size,frame_bytes)
                 w.modebuttons[6].click()
                 self.assertTrue(w.output.ready)
                 w.share.click()
