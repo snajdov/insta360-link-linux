@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 from PyQt6.QtCore import Qt, QSize, QRectF
-from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap, QPen, QRadialGradient
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPixmap, QPen, QRadialGradient
 from PyQt6.QtWidgets import (QWidget, QLabel, QPushButton, QHBoxLayout,
                              QVBoxLayout, QGridLayout)
 
@@ -134,9 +134,11 @@ class Preview(QWidget):
         grad = QRadialGradient(w/2,h*.36,w*.63)
         grad.setColorAt(0,QColor('#27292f'))
         grad.setColorAt(1,QColor('#0c0d0f'))
-        p.setBrush(grad)
-        p.setPen(QColor('#323338'))
-        p.drawRoundedRect(0,0,w-1,h-1,14,14)
+        outline = QPainterPath()
+        outline.addRoundedRect(QRectF(.5,.5,w-1,h-1),14,14)
+        p.save()
+        p.setClipPath(outline)
+        p.fillRect(self.rect(),grad)
         if self.frame:
             size = self.frame.size().scaled(self.size(),Qt.AspectRatioMode.KeepAspectRatio)
             x,y = (w-size.width())//2,(h-size.height())//2
@@ -158,6 +160,9 @@ class Preview(QWidget):
             for i in (1,2):
                 p.drawLine(w*i//3,0,w*i//3,h)
                 p.drawLine(0,h*i//3,w,h*i//3)
+        p.restore()
+        p.setPen(QColor('#323338'))
+        p.drawPath(outline)
 
 # SDK AudioDirectionMode order. Music is named Original in Link Controller.
 PICKUP_MODES = (

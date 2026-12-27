@@ -21,6 +21,8 @@ QPushButton:focus,QComboBox:focus {border-color:#d0ac42}
 #flat {background:transparent;border:none;padding:6px}
 #flat:hover {background:#343539}
 #tab {border:none;background:transparent;border-radius:0;color:#b0b1b9;border-bottom:2px solid #333438;padding:15px 4px}
+#tab[edge="left"] {border-top-left-radius:14px}
+#tab[edge="right"] {border-top-right-radius:14px}
 #tab:checked {border-bottom:2px solid #ffd132;color:#ffd132}
 #tab:hover {background:#292a2d}
 #mode {padding:16px 4px;font-size:14px}
