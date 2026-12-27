@@ -343,6 +343,76 @@ class Tests(unittest.TestCase):
         self.assertFalse(self.win.controls['zoom'].isEnabled())
         self.assertFalse(self.win.play.isEnabled())
 
+    def test_virtual_missing_driver_does_not_start_video(self):
+        w=self.win
+        with patch('link_controller.controller.output_device',return_value=None), \
+             patch('link_controller.controller.offer_setup') as setup:
+            w.share.click()
+            setup.assert_called_once_with(w)
+        self.assertFalse(w.share.isChecked())
+        self.assertIsNone(w.video.process)
+        self.assertIsNone(w.output.process)
+
+    def test_virtual_failure_keeps_independent_preview(self):
+        w=self.win
+        with patch.object(w.video,'stop'), patch.object(w.output,'stop'):
+            w.video.process=object()
+            w.share.setChecked(True)
+            w.output.error.emit('Output failed')
+            self.assertEqual(w.notice.text(),'Output failed')
+            self.assertFalse(w.share.isChecked())
+            self.assertTrue(w.formats.isEnabled())
+            w.video.stop.assert_not_called()
+            w.video.process=None
+
+    def test_virtual_camera_stream(self):
+        from pathlib import Path
+        from PyQt6.QtCore import QProcess
+        w=self.win
+        loop=QEventLoop()
+        errors=[]
+        w.output.live.connect(loop.quit)
+        w.output.error.connect(errors.append)
+        w.video.error.connect(errors.append)
+        start=QProcess.start
+        with TemporaryDirectory() as work:
+            target=Path(work)/'synthetic.yuv'
+            target.touch()
+            def synthetic(p,exe,args):
+                if args[-1]=='pipe:1':
+                    start(p,exe,['-nostdin','-loglevel','error','-re','-f','lavfi',
+                                 '-i','testsrc2=size=320x180:rate=30','-c:v','mjpeg',
+                                 '-threads','1','-f','mjpeg','pipe:1'])
+                else:
+                    self.assertEqual(args[-3:],['-f','v4l2',str(target)])
+                    start(p,exe,args[:-3]+['-y','-flush_packets','1','-f','rawvideo',str(target)])
+            with patch.object(QProcess,'start',synthetic), \
+                 patch('link_controller.controller.output_device',return_value=target):
+                w.share.click()
+                QTimer.singleShot(5000,loop.quit)
+                loop.exec()
+                self.assertEqual(errors,[])
+                self.assertTrue(w.output.ready)
+                self.assertFalse(w.formats.isEnabled())
+                self.assertIsNotNone(w.preview.frame)
+                self.assertGreaterEqual(target.stat().st_size,320*180*3//2)
+                w.modebuttons[6].click()
+                self.assertTrue(w.output.ready)
+                w.share.click()
+                self.assertIsNone(w.output.process)
+                self.assertIsNone(w.video.process)
+                self.assertTrue(w.notice.isHidden())
+                self.assertTrue(w.formats.isEnabled())
+                w.play.click()
+                w.share.click()
+                w.share.click()
+                self.assertIsNotNone(w.video.process)
+                w.share.click()
+                w.privacy.click()
+                self.assertIsNone(w.output.process)
+                self.assertIsNone(w.video.process)
+                self.assertFalse(w.share.isEnabled())
+
     def test_stream(self):
         video=Video()
         frames=[]

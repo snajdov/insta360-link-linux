@@ -16,7 +16,7 @@ Adjust your framing, image and microphone before a call or while another app use
 
 <a href="https://github.com/snajdov/insta360-link-linux/releases/latest"><img src="docs/assets/install.svg" height="48" alt="Download"></a> &nbsp; <a href="#app-tour"><img src="docs/assets/controls.svg" height="48" alt="App tour"></a>
 
-[Installation](#install) · [Compatibility](#compatibility) · [Privacy](#privacy-and-camera-access) · [Troubleshooting](#troubleshooting) · [Development](#development) · [License](#license-and-disclaimer)
+[Installation](#install) · [Virtual camera](#link-virtual-camera) · [Compatibility](#compatibility) · [Privacy](#privacy-and-camera-access) · [Troubleshooting](#troubleshooting) · [Development](#development) · [License](#license-and-disclaimer)
 
 </div>
 
@@ -39,7 +39,7 @@ You need **one [supported Insta360 Link webcam](#compatibility)**, an **x86-64 L
    ```
 
 3. Connect the camera by USB. Open **Link Controller for Linux** from your applications menu or run `~/.local/bin/link-controller`.
-4. Choose **Start preview**. Try **1920 × 1080 at 30 fps** first. Use **Stop preview** to release the stream for your meeting app.
+4. Choose **Start preview**. Try **1920 × 1080 at 30 fps** first. Use **Stop preview** to release the physical camera for your meeting app, or use [Link Virtual Camera](#link-virtual-camera) to keep both views open.
 
 <details>
 <summary><strong>What gets installed?</strong></summary>
@@ -64,6 +64,36 @@ Close the app, download and extract the [latest release](https://github.com/snaj
 Uninstall keeps your preferences, presets and shared system packages. It does not reset the camera.
 
 </details>
+
+## Link Virtual Camera
+
+Use **Link Virtual Camera** to see the controller preview and send the same camera view to Google Meet, Zoom or another local video app. This optional feature requires [v4l2loopback](https://github.com/v4l2loopback/v4l2loopback). Use v1.2.0 or later.
+
+1. Close any app using the physical Link. Choose **1920 × 1080 · 30 fps** in Link Controller to start.
+2. Click **Virtual camera** below the preview. If prompted, choose **Set up device** and authorize the system driver. Setup creates an empty device for this boot. Click **Virtual camera** again to start video.
+3. Wait for **Stop virtual cam** to appear. In Google Meet, open **Settings → Video → Camera** and select **Link Virtual Camera**. If it is missing, refresh the meeting page after starting the output. Select your microphone separately.
+4. Keep Link Controller running. Click **DeskView** to show your desk and **Standard** to return. Check the meeting app’s self-view before presenting. The preview grid and app controls stay local.
+5. Click **Stop virtual cam** to stop sharing. If preview was already on, it stays open. Stopping preview, activating camera privacy, disconnecting the camera or quitting also stops output. Stop sharing before changing resolution or frame rate.
+
+**Privacy** — The output is video only. Any local app with permission to read the device may access the feed while it is running. The controller neither saves nor transmits frames over the network. Your meeting app may still display the last frame after output stops. Turn off video in the meeting app before showing anything sensitive.
+
+### Optional driver setup
+
+Check for the driver with `modinfo v4l2loopback`. If missing, install the module for your running kernel and matching kernel headers. Examples include `v4l2loopback-dkms` and `v4l2loopback-utils` on Debian, Ubuntu and Arch Linux. On Fedora use a compatible packaged module for your kernel. Secure Boot may require signing the module through your distribution’s enrollment process.
+
+If the desktop authorization prompt is unavailable, run the following once per boot when the module is unloaded. Run the app as your normal desktop user.
+
+```bash
+sudo modprobe v4l2loopback devices=1 exclusive_caps=1 'card_label=Link Virtual Camera'
+```
+
+If a different app already loaded the driver, use a recent `v4l2loopback-ctl` to add a separate device without unloading the module.
+
+```bash
+sudo v4l2loopback-ctl add -x 1 -n 'Link Virtual Camera'
+```
+
+The controller looks for this exact label on a virtual video device. It never takes over a differently named output. With `exclusive_caps=1`, browsers see the camera only after the controller starts sending video. Regular preview and hardware controls work without the module.
 
 ## App tour
 
@@ -114,7 +144,7 @@ One installer covers the five cameras in the [Insta360 Linux SDK guide](https://
 
 On **Link 2C and Link 2C Pro**, Auto Framing uses digital cropping. Tilt the mount manually for DeskView and use the physical privacy shutter. Motor controls, position presets and automatic gimbal restoration are unavailable.
 
-Multiple simultaneous cameras, ARM and musl-based systems are unsupported. The app does not provide filters, virtual camera output or firmware updates.
+Multiple simultaneous cameras, ARM and musl-based systems are unsupported. The app does not provide filters or firmware updates.
 
 ### Linux distributions
 

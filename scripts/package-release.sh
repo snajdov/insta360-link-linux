@@ -50,6 +50,8 @@ This free, unofficial app runs on x86-64 Linux desktops with glibc. Setup requir
 3. Extract the ZIP into a fresh folder. In the folder containing \`install.sh\`, run \`bash install.sh\` as your regular desktop user. Upgrades keep your preferences and presets.
 4. Open **Link Controller for Linux** from your applications menu or run \`~/.local/bin/link-controller\`.
 
+**Optional virtual camera** — Click **Virtual camera** in the preview toolbar, then select **Link Virtual Camera** in your meeting app. This requires v4l2loopback. [Setup instructions]($repo/blob/$tag/README.md#link-virtual-camera)
+
 The installer may request sudo for missing packages. It downloads and verifies the Insta360 SDK separately. Run \`~/.local/bin/link-controller --check\` to check the installation without opening the camera.
 
 [Guide and screenshots]($repo/blob/$tag/README.md) · [Report a bug]($repo/issues/new/choose)

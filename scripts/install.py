@@ -27,6 +27,7 @@ FILES = (
     'src/link_controller/__init__.py', 'src/link_controller/__main__.py',
     'src/link_controller/models.py', 'src/link_controller/paths.py', 'src/link_controller/controller.py',
     'src/link_controller/transport.py', 'src/link_controller/widgets.py',
+    'src/link_controller/virtual_camera.py',
 )
 
 

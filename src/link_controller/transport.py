@@ -163,6 +163,7 @@ class Camera(QObject):
 
 class Video(QObject):
     image = pyqtSignal(QImage)
+    jpeg = pyqtSignal(bytes)
     error = pyqtSignal(str)
     process = None
 
@@ -197,9 +198,11 @@ class Video(QObject):
             return
         start = self.buffer.rfind(b'\xff\xd8',0,end)
         if start>=0:
-            frame=QImage.fromData(bytes(self.buffer[start:end+2]),'JPEG')
+            jpeg=bytes(self.buffer[start:end+2])
+            frame=QImage.fromData(jpeg,'JPEG')
             if not frame.isNull():
                 self.received=True
+                self.jpeg.emit(jpeg)
                 self.image.emit(frame)
         del self.buffer[:end+2]
 

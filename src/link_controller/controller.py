@@ -3,10 +3,11 @@ from pathlib import Path
 import os
 from PyQt6.QtCore import Qt, QSettings, QTimer, QEvent
 from PyQt6.QtGui import QIcon, QPixmap, QShortcut, QKeySequence
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QComboBox,
+from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QComboBox, QSizePolicy,
     QSlider, QScrollArea, QStackedWidget, QButtonGroup, QMenu, QGridLayout)
 from .models import MODELS, usb_product
 from .transport import Camera, Video
+from .virtual_camera import VirtualCamera, output_device, offer_setup
 from .widgets import PickupCard, PICKUP_MODES, CAPTURE_MODES, icon, Pad, Preview, Switch, CENTER, box, button, label, divider
 
 # Link SDK VideoMode values. The same AI Tracking button owns both modes.
@@ -15,6 +16,7 @@ GROUP_FRAMING = 7
 TRACKING_MODES = (SINGLE_TRACKING, GROUP_FRAMING)
 MODES = [(0,'Standard','normal'),(SINGLE_TRACKING,'AI Tracking','track'),(4,'Whiteboard','board'),
          (6,'DeskView','desk')]
+LIVE_NOTICE = 'Live · Select Link Virtual Camera in your meeting app. Choose your microphone separately.'
 ISO = [100,125,160,200,250,320,400,500,640,800,1000,1250,1600,2000,2500,3200]
 
 class Controller(QWidget):
@@ -32,6 +34,11 @@ class Controller(QWidget):
         self.camera.error.connect(self.notify)
         self.video.error.connect(self.preview_error)
         self.video.image.connect(self.frame)
+        self.output=VirtualCamera(self)
+        self.output_started_preview=False
+        self.video.jpeg.connect(self.output.send)
+        self.output.live.connect(self.output_live)
+        self.output.error.connect(self.output_error)
         self.model=None
         self.controls={}
         self.rows={}
@@ -93,9 +100,15 @@ class Controller(QWidget):
         tools.addWidget(self.play)
         self.formats=QComboBox()
         self.formats.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.formats.setMinimumWidth(112)
+        self.formats.setSizePolicy(QSizePolicy.Policy.Preferred,QSizePolicy.Policy.Fixed)
         self.formats.setToolTip('Preview resolution and frame rate')
         self.formats.activated.connect(self.change_format)
         tools.addWidget(self.formats)
+        self.share=button('Virtual camera',self.toggle_output)
+        self.share.setCheckable(True)
+        self.share.setToolTip('Share the camera feed with local apps such as Google Meet. Video only.')
+        tools.addWidget(self.share)
         tools.addStretch()
         grid=button('',self.toggle_grid,'','grid','Rule of thirds')
         grid.setCheckable(True)
@@ -514,7 +527,9 @@ class Controller(QWidget):
     def placeholder(self):
         connected=bool(self.state)
         enabled=bool(connected and not self.value('privacy') and self.formats.currentData())
-        self.formats.setEnabled(bool(connected and self.formats.currentData()) and not self.waking)
+        sharing=self.output.process is not None
+        self.share.setEnabled(sharing or (enabled and not self.waking))
+        self.formats.setEnabled(bool(connected and self.formats.currentData()) and not self.waking and not sharing)
         self.play.setEnabled(enabled and not self.waking)
         self.expand.setEnabled(bool(self.video.process))
         self.action.setEnabled(True)
@@ -545,6 +560,7 @@ class Controller(QWidget):
             return
         self.stop_video()
         self.set_value('privacy',1)
+        self.placeholder()
         self.privacy.setEnabled(False)
         self.action.setEnabled(False)
 
@@ -572,6 +588,49 @@ class Controller(QWidget):
                 and not self.controls['zoom'].isSliderDown()):
             self.camera.request('zoom',self.value('zoom'))
 
+    def toggle_output(self):
+        if self.output.process:
+            self.stop_output()
+            return
+        self.share.setChecked(False)
+        device=output_device()
+        if device is None:
+            offer_setup(self)
+            return
+        if not os.access(device,os.W_OK):
+            self.notify('No write access to Link Virtual Camera. Check video device permissions.')
+            return
+        self.output_started_preview=self.video.process is None
+        if self.output_started_preview:
+            self.toggle_video()
+        self.share.setChecked(True)
+        self.share.setText('Starting…')
+        self.output.start(device,self.formats.currentData()[2])
+        self.placeholder()
+
+    def output_live(self):
+        self.share.setText('Stop virtual cam')
+        self.notify(LIVE_NOTICE)
+
+    def reset_output(self):
+        self.output_started_preview=False
+        self.output.stop()
+        if self.notice.text()==LIVE_NOTICE:
+            self.notice.hide()
+        self.share.setChecked(False)
+        self.share.setText('Virtual camera')
+
+    def stop_output(self):
+        if self.output_started_preview:
+            self.stop_video()
+        else:
+            self.reset_output()
+            self.placeholder()
+
+    def output_error(self,text):
+        self.stop_output()
+        self.notify(text)
+
     def toggle_video(self):
         if self.video.process:
             self.stop_video()
@@ -588,6 +647,7 @@ class Controller(QWidget):
             self.toggle_video()
 
     def stop_video(self):
+        self.reset_output()
         self.waking=False
         self.privacy.setEnabled('privacy' in self.state)
         self.escape()
@@ -686,6 +746,7 @@ class Controller(QWidget):
         self.message_timer.start(5500)
 
     def closeEvent(self,event):
+        self.output.stop()
         self.video.stop()
         self.camera.stop_motion()
         self.camera.settled.stop()
